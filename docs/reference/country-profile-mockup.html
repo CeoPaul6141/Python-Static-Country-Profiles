@@ -201,7 +201,7 @@ details ul{margin:8px 0 0;padding-left:18px}
 <details class="panel">
   <summary>Notes for review (to agree before the build)</summary>
   <ul>
-    <li>Tiles are the registry's country-key indicators (register v20), grouped by its country sections.</li><li>Financial amounts can be shown in SDR (as reported), local currency or USD. Local currency = SDR × that year's exchange rate (1.5). USD = SDR × the USA's 1.5 rate for that year; where the USA did not report (2022), the median of the other US-dollar administrations is used. Ranks and comparisons always use SDR.</li>
+    <li>Tiles are the registry's country-key indicators (register v20), grouped by its country sections.</li><li>Financial amounts can be shown in SDR (as reported), local currency or USD. Local currency = SDR × that year's exchange rate (1.5). USD = SDR × the USA's 1.5 rate for that year; where the USA did not report (2022), the median of the other US-dollar administrations is used. Ranks, the map and peer comparisons follow the switch in SDR or USD (the order of countries is the same in both). With local currency selected they show SDR.</li>
     <li>Change compares the selected year with the previous year that has a value. Percentages change in percentage points. A year chip turns amber when the value is older than the selected year.</li>
     <li>Green and red show only the direction of change, not whether it is good or bad.</li>
     <li>Rank is by size among countries that reported the indicator that year (largest is #1). Peers are the countries in the same UPU group.</li>
@@ -234,7 +234,7 @@ const comp=x=>{const a=Math.abs(x);return a>=1e9?(x/1e9).toFixed(2)+'bn':a>=1e6?
 const pct=c=>IND[c].display_format.startsWith('percent');
 function fmt(c,x,sdr){if(x==null)return'—';const i=IND[c],f=i.display_format;
   if(i.unit.startsWith('millions'))return comp(x*1e6);
-  if(f==='compact-amount')return(isM(c)?(sdr?'SDR':CUR[st.cur])+' ':'')+comp(x);
+  if(f==='compact-amount')return(isM(c)?(sdr?(typeof sdr==='string'?sdr:'SDR'):CUR[st.cur])+' ':'')+comp(x);
   if(f==='percent-1dp')return x.toFixed(1)+'%';
   if(f==='decimal-2dp')return Math.abs(x)>=100?Math.round(x).toLocaleString('en-US'):x.toFixed(2);
   if(f==='decimal-3dp')return x.toFixed(3);
@@ -292,17 +292,17 @@ function drawFin(){document.getElementById('finsub').textContent=`Designated ope
   fin.innerHTML=`<svg role="img" aria-label="Operating revenue, expenditure and result">${s}</svg>`}
 const roF=new ResizeObserver(drawFin);roF.observe(fin);
 
-function position(){const c=st.sel,i=IND[c],y=st.y,col=SECS[secOf(i)][1],md=(D.map[c]||{})[y];const el=document.getElementById('pos');
+function position(){const c=st.sel,i=IND[c],y=st.y,col=SECS[secOf(i)][1],cc=isM(c)&&st.cur==='USD'&&D.usd[y]?'USD':'SDR',kk=cc==='USD'?D.usd[y].r:1,md0=(D.map[c]||{})[y],md=md0&&Object.fromEntries(Object.entries(md0).map(([k,x])=>[k,x*kk]));const el=document.getElementById('pos');
   let h=`<h2>Position</h2><p class="sub">${esc(i.display_name)}, ${y}. Click any tile to map it.</p>`;
   if(!md){el.innerHTML=h+`<p class="note">No cross-country values for this indicator in ${y}${y<2020?' (the mockup carries map data for 2020–2024 only)':''}.</p>`;return}
   const ent=Object.entries(md).sort((a,b)=>b[1]-a[1]),n=ent.length,ri=ent.findIndex(e=>e[0]===D.country.num);
   const vs=ent.map(e=>e[1]).sort((a,b)=>a-b),q=[.2,.4,.6,.8].map(p=>vs[Math.floor(p*(n-1))]),cls=x=>'var(--q'+(1+q.filter(t=>x>t).length)+')';
   const peers=ent.filter(e=>D.peers.includes(e[0])),pr=peers.findIndex(e=>e[0]===D.country.num);
   h+=ri>=0?`<div class="rank">#${ri+1}<small>of ${n} reporting countries</small></div><p class="note" style="margin-top:4px">#${pr+1} of ${peers.length} in the UPU Arab countries group</p>`:`<p class="note">Morocco did not report this indicator in ${y}. ${n} countries did.</p>`;
-  h+=`<svg class="map" viewBox="${M.vb.join(' ')}" role="img" aria-label="World map of ${esc(i.display_name)}">`+Object.entries(M.p).map(([id,d])=>`<path d="${d}" fill="${md[id]!=null?cls(md[id]):'var(--nodata)'}"${id===D.country.num?' class="me"':''}><title>${esc(D.names[id]||'')}${md[id]!=null?': '+esc(fmt(c,md[id],1)):''}</title></path>`).join('')+`</svg>`;
+  h+=`<svg class="map" viewBox="${M.vb.join(' ')}" role="img" aria-label="World map of ${esc(i.display_name)}">`+Object.entries(M.p).map(([id,d])=>`<path d="${d}" fill="${md[id]!=null?cls(md[id]):'var(--nodata)'}"${id===D.country.num?' class="me"':''}><title>${esc(D.names[id]||'')}${md[id]!=null?': '+esc(fmt(c,md[id],cc)):''}</title></path>`).join('')+`</svg>`;
   h+=`<div class="legend"><span>Smaller</span>${[1,2,3,4,5].map(k=>`<i style="background:var(--q${k});margin:0"></i>`).join('')}<span>Larger</span><span><i style="background:var(--nodata)"></i>Not reported</span></div>`;
   const top=peers.slice(0,8);if(pr>=8)top.push(peers[pr]);const mx=peers[0]?peers[0][1]:1;
-  h+=`<p class="note" style="color:var(--ink);font-weight:600;margin-top:14px">UPU Arab countries group</p><div class="peers">`+top.map(([id,x])=>`<div class="peer${id===D.country.num?' me':''}"><span>${esc(D.names[id])}</span><div><div class="b" style="width:${Math.max(1,x/mx*100)}%"></div></div><span>${fmt(c,x,1)}</span></div>`).join('')+'</div>'+(isM(c)?'<p class="note">Ranks, map and peer comparisons always use SDR.</p>':'');
+  h+=`<p class="note" style="color:var(--ink);font-weight:600;margin-top:14px">UPU Arab countries group</p><div class="peers">`+top.map(([id,x])=>`<div class="peer${id===D.country.num?' me':''}"><span>${esc(D.names[id])}</span><div><div class="b" style="width:${Math.max(1,x/mx*100)}%"></div></div><span>${fmt(c,x,cc)}</span></div>`).join('')+'</div>'+(isM(c)?'<p class="note">'+(st.cur==='LCU'?'Comparisons are shown in SDR, because local currencies cannot be compared across countries. Switch to USD to compare in dollars.':'Comparisons are in '+cc+'. The order of countries is the same in SDR and USD.')+'</p>':'');
   el.innerHTML=h;
   const me=el.querySelector('path.me');if(me)me.parentNode.appendChild(me)}
 

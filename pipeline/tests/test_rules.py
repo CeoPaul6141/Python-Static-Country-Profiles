@@ -42,10 +42,22 @@ def test_ranks_ties_and_groups():
     assert rk["C"]["group_rank"] == 2 and rk["C"]["group_of"] == 2
 
 
-def test_financial_rankings_are_sdr(dist, mar):
+def test_financial_rankings_carry_sdr_and_usd(dist, mar):
     ranking = json.loads((dist / "data" / "rankings" / "5.1.json").read_text())
     row = next(x for x in ranking["2024"] if x[0] == "MAR")
     assert row[1] == pytest.approx(mar["series"]["5.1"]["sdr"]["2024"])
+    assert row[3] == pytest.approx(mar["series"]["5.1"]["usd"]["2024"], rel=1e-6)
+    # Same order in both currencies: one USD rate per year for every country.
+    usd = [x[3] for x in ranking["2024"]]
+    assert usd == sorted(usd, reverse=True)
+
+
+def test_financial_map_has_both_currencies(dist):
+    m = json.loads((dist / "data" / "map" / "5.1.json").read_text())
+    assert set(m) == {"sdr", "usd"}
+    assert m["usd"]["2024"]["MAR"] == pytest.approx(m["sdr"]["2024"]["MAR"] * 1.33, rel=1e-6)
+    plain = json.loads((dist / "data" / "map" / "9.2.json").read_text())
+    assert plain["2024"]["MAR"] == 92191636
 
 
 def test_unmatched_administration_fails():

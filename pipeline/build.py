@@ -65,15 +65,28 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
         for iso in isos:
             for y, v in tidy.values[iso].get(num, {}).items():
                 by_year[y][iso] = v
+        usd_rate = {y: d["rate"] for y, d in usd.items()}
         if x["map_eligible"] == "yes":
-            maps[num] = {str(y): {i: r(v) for i, v in sorted(d.items())} for y, d in sorted(by_year.items())}
+            sdr_map = {str(y): {i: r(v) for i, v in sorted(d.items())} for y, d in sorted(by_year.items())}
+            if num in fin:
+                # Comparisons follow the SDR/USD switch. One USD rate per year for every
+                # country, so the order of countries is identical in both currencies.
+                maps[num] = {"sdr": sdr_map, "usd": {str(y): {i: r(v * usd_rate[y]) for i, v in sorted(d.items())}
+                                                    for y, d in sorted(by_year.items()) if y in usd_rate}}
+            else:
+                maps[num] = sdr_map
         if x["rank_eligible"] == "yes":
             out = {}
             for y, d in sorted(by_year.items()):
                 rk = agg.ranks(d, group_of)
                 for iso, info in rk.items():
                     ranks[iso][num][y] = info
-                out[str(y)] = [[iso, r(d[iso]), rk[iso]["rank"]] for iso in sorted(d, key=lambda i: rk[i]["rank"])]
+                order = sorted(d, key=lambda i: rk[i]["rank"])
+                if num in fin:   # [iso, sdr, rank, usd]
+                    out[str(y)] = [[iso, r(d[iso]), rk[iso]["rank"],
+                                    r(d[iso] * usd_rate[y]) if y in usd_rate else None] for iso in order]
+                else:            # [iso, value, rank]
+                    out[str(y)] = [[iso, r(d[iso]), rk[iso]["rank"]] for iso in order]
             rankings[num] = out
 
     # Aggregates by UPU group, region, income group and globally.

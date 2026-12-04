@@ -10,7 +10,7 @@ The agreed design is the Morocco country profile mockup in `docs/reference/count
 
 1. **One data source only.** Every figure comes from `UPU Statistics 1999-2024 all countries all data 02.12.26.xlsx`. The site must not cite, link to or mention any other data source. (Map outlines are shapes, not data; see §6.4.)
 2. **The indicator register drives the site.** Display names, sections, units, formats, map and rank eligibility, and aggregation rules come from `indicator-registry_v20.csv`. Don't hard-code indicator names or sections in the front end.
-3. **SDR for comparisons.** Financial values can be *displayed* in SDR, local currency or USD, but ranks, maps, peer comparisons and regional or global aggregates always use SDR.
+3. **Comparable currencies for comparisons.** Country pages can display financial values in SDR, local currency or USD. Ranks, maps, peer comparisons and regional or global aggregates follow the visitor's currency switch, but **only SDR or USD**. When local currency is selected, comparisons fall back to SDR, with a note, because local currencies can't be compared across countries. The order of countries is identical in SDR and USD, because one USD rate per year applies to every country. Ranks are computed once.
 4. **Derived values are labelled.** Anything computed rather than reported (converted currency amounts, revenue amounts by line, international totals and net balances, aggregates) is marked "derived" in the UI and explained in the About page.
 5. **Gaps stay gaps.** Never interpolate, carry forward or estimate a missing value. Show "no data" or "not applicable" exactly as the workbook flags it.
 6. **Static only.** No server, no database, no runtime API calls. Everything the browser needs is pre-built JSON plus static assets.
@@ -92,7 +92,7 @@ postalsector/
 4. **Derive**, and mark each derived value `derived: true`:
    - Revenue amount by line of business = operating revenue (5.1) × share (6.1–6.4) ÷ 100, in each currency.
    - International exports = 9.3 + 10.5 + 10.2; imports = 9.4 + 10.6 + 10.3; net = exports − imports. These are computed only when **every** component is reported for that country and year. Compute the same per product (letter post, parcels, express).
-5. **Rank** each `rank_eligible` indicator for each year, by value descending, among the countries that reported it. Rank globally and within the UPU group (`Group` column). Store `rank`, `of`, `group_rank` and `group_of`. Financial ranks use SDR.
+5. **Rank** each `rank_eligible` indicator for each year, by value descending, among the countries that reported it. Rank globally and within the UPU group (`Group` column). Store `rank`, `of`, `group_rank` and `group_of`. Financial ranks are computed in SDR. They are identical in USD (one USD rate per year for every country), so they're valid whichever currency is displayed.
 6. **Aggregate** by UPU group, by `DIM_COUNTRY` geographic region, by income group and globally, following `group_aggregation`:
    - `sum` uses reporting countries only, and stores the reporting count with the total.
    - `weighted-average` weights by the `weight_indicator_number` indicator for the same year.
@@ -115,9 +115,9 @@ postalsector/
 | `indicators.json` | The register subset the UI needs (code, number, display name, unit, format, section, flags, sort order) |
 | `countries.json` | The directory: `iso3, iso2, name, slug, region, upu_group, income_group, currency, operator, regulator`, plus a coverage count for the latest year |
 | `countries/{ISO3}.json` | One country profile (shape below) |
-| `map/{indicator_number}.json` | `{year: {iso3: value}}` for one map-eligible indicator, financial values in SDR |
-| `rankings/{indicator_number}.json` | `{year: [[iso3, value, rank], …]}` |
-| `aggregates.json` | Group, region, income and global aggregates per indicator and year, with reporting counts |
+| `map/{indicator_number}.json` | `{year: {iso3: value}}` for one map-eligible indicator. For financial indicators: `{"sdr": {year: {iso3: v}}, "usd": {year: {iso3: v}}}` |
+| `rankings/{indicator_number}.json` | `{year: [[iso3, value, rank], …]}`. Financial rows are `[iso3, sdr, rank, usd]`. |
+| `aggregates.json` | Group, region, income and global aggregates per indicator and year, with reporting counts. Financial aggregates are stored in SDR; to show USD, multiply by `meta.usd_per_sdr[year].rate`. |
 
 Shape of `countries/{ISO3}.json`:
 
@@ -166,7 +166,7 @@ Keep each country file under about 150 KB. The map files are fetched on demand.
    - **Scale**: Log (the default, because indexed series can grow by more than 100×) or Linear.
    - Each line is divided by its own value in the start year × 100. If a product has no value in the start year, its base is its first reported year after that, shown as "(base YYYY)" in the legend. Missing years break the line, and isolated points are drawn as dots. Never bridge or fill gaps. A dashed reference line marks 100. The legend shows each line's latest index value, and the tooltip shows the index and the raw volume.
 6. Financial results: grouped bars for operating revenue and expenditure, with an operating result line, in the selected currency.
-7. Position: rank (#n of N reporting), rank in the UPU group, world choropleth (5 quantile classes, grey for not reported, the country outlined in red), and peer bars for the UPU group. Always SDR for money, with a note saying so.
+7. Position: rank (#n of N reporting), rank in the UPU group, world choropleth (5 quantile classes, grey for not reported, the country outlined in red), and peer bars for the UPU group. For money, these follow the currency switch: SDR or USD as selected. When local currency is selected, they show SDR, with a note.
 8. Revenue by line of business: table of share, pp change and derived amount (selected currency), plus 100% stacked columns for 2015–2024.
 9. International flows: product filter (All, Letter post, Parcels, Express), KPIs for exports, imports and net, a diverging chart (exports up, imports down, net line), and a per-product table.
 10. All indicators: filterable table of all 77 indicators for the selected year, showing the previous value and year, the change, ND/NA flags and remarks.
@@ -225,7 +225,7 @@ Pipeline tests (`pytest`) must pin these Morocco values from the workbook:
 | Volume index, letter post, domestic, 2015 = 100, value for 2024 | 47.3 (92,191,636 ÷ 195,075,044 × 100) |
 | 4.9 status, 2024 | NA |
 
-Also test: unmatched administrations fail the build; missing values are never filled; financial ranks use SDR whatever the display currency.
+Also test: unmatched administrations fail the build; missing values are never filled; financial map and ranking files carry SDR and USD, with an identical country order.
 
 Front-end tests: a Playwright smoke test that opens Morocco, switches the year and currency, clicks a tile, and checks that the map updates. It must find no console errors, and nothing may overflow at 360 px. Aim for a Lighthouse score of 90 or more for performance and accessibility on the country page.
 

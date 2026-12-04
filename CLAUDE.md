@@ -5,7 +5,7 @@ The Postal Intelligence Portal, a static postal statistics website for GitHub Pa
 ## Hard rules
 - The only data source is `data/raw/UPU_Statistics_1999-2024_all_countries_all_data_02.12.26.xlsx`. Never add, cite or mention another data source in code, copy or the UI.
 - `data/registry/indicator-registry_v20.csv` drives labels, sections, formats and aggregation. Join on `source_indicator_code`. Never use `indicator_number`, which was mangled by export (4.10→4.1 etc.).
-- Ranks, maps, peer and aggregate comparisons always use SDR. Local currency and USD are display options only.
+- Ranks, maps, peer and aggregate comparisons follow the currency switch, but only SDR or USD (country order is identical in both). With local currency selected, comparisons fall back to SDR. Local currency is for country pages only.
 - Never interpolate or fill missing values. Keep the workbook's ND and NA status codes.
 - Label every derived value in the UI.
 - Static output only: no server, no runtime third-party requests (self-host fonts and the map topology).
