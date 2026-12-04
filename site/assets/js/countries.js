@@ -1,0 +1,51 @@
+// Country directory: search, grouping, sortable key figures.
+import { $, get, esc, fmt, comp, root, store, cmpCurrency, flagSrc } from './common.js';
+
+const [DIR, INDS, META] = await Promise.all([get('countries.json'), get('indicators.json'), get('meta.json')]);
+const IND = Object.fromEntries(INDS.map(i => [i.number, i]));
+const COLS = [['1.2', 'Population'], ['9.2', 'Domestic letters'], ['10.4', 'Domestic parcels'], ['10.1', 'Domestic express'], ['4.1', 'Post offices'], ['3.1', 'Staff'], ['5.1', 'Operating revenue']];
+const GROUPS = { region: 'Region', upu_group: 'UPU group', income_group: 'Income group', none: 'No grouping' };
+const LAST = META.years[1];
+const st = { q: '', group: 'region', sort: 'name', dir: 1, cur: cmpCurrency() };
+
+const region = c => (c.region || 'Other').replace(/\s*\(.*\)$/, '');
+const groupOf = c => st.group === 'region' ? region(c) : st.group === 'none' ? '' : (c[st.group] || 'Other').replace('Developing countries - ', '');
+const val = (c, n) => {
+  const k = c.key[n]; if (!k) return null;
+  if (n === '5.1' && st.cur === 'USD') { const r = META.usd_per_sdr[k[1]]; return r ? [k[0] * r.rate, k[1]] : null; }
+  return k;
+};
+
+function controls() {
+  $('grp').innerHTML = '<label>Group by</label>' + Object.entries(GROUPS).map(([k, l]) => `<button data-g="${k}" class="${k === st.group ? 'on' : ''}" aria-pressed="${k === st.group}">${l}</button>`).join('');
+  $('cur').innerHTML = '<label>Revenue in</label>' + ['SDR', 'USD'].map(k => `<button data-cur="${k}" class="${k === st.cur ? 'on' : ''}" aria-pressed="${k === st.cur}">${k}</button>`).join('');
+}
+
+function render() {
+  const q = st.q.toLowerCase();
+  const list = DIR.filter(c => !q || c.name.toLowerCase().includes(q) || c.iso3.toLowerCase() === q || String(c.operator || '').toLowerCase().includes(q));
+  const key = c => st.sort === 'name' ? c.name : (val(c, st.sort)?.[0] ?? null);
+  list.sort((a, b) => {
+    const x = key(a), y = key(b);
+    if (x == null && y == null) return a.name.localeCompare(b.name);
+    if (x == null) return 1; if (y == null) return -1;
+    return (typeof x === 'string' ? x.localeCompare(y) : x - y) * st.dir;
+  });
+  const groups = new Map();
+  for (const c of list) { const g = groupOf(c); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(c); }
+  const order = [...groups.keys()].sort();
+  const head = `<thead><tr><th><button data-sort="name">Country${st.sort === 'name' ? (st.dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>` + COLS.map(([n, l]) => `<th class="n"><button data-sort="${n}" title="${esc(IND[n].display_name)}">${l}${st.sort === n ? (st.dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`).join('') + '</tr></thead>';
+  const row = c => `<tr><td><a class="cname" href="${root}countries/${esc(c.slug)}/">${c.has_flag ? `<img src="${flagSrc(c.iso2)}" alt="" width="20" height="15" loading="lazy">` : '<span class="noflag"></span>'}${esc(c.name)}</a><span class="flag">${esc(c.operator || '')}</span></td>` +
+    COLS.map(([n]) => { const v = val(c, n); return `<td class="n">${v ? fmt(IND[n], v[0], st.cur) + (v[1] !== LAST ? ` <span class="flag">${v[1]}</span>` : '') : '<span class="flag">—</span>'}</td>`; }).join('') + '</tr>';
+  $('list').innerHTML = list.length ? `<table class="dirt">${head}<tbody>` + order.map(g => (g ? `<tr class="gh"><th colspan="${COLS.length + 1}">${esc(g)} <span class="flag">${groups.get(g).length}</span></th></tr>` : '') + groups.get(g).map(row).join('')).join('') + '</tbody></table>' : '<p class="note">No country matches.</p>';
+  $('count').textContent = `${list.length} of ${DIR.length} countries and territories. Latest reported value; a small year shows when it is older than ${LAST}. Revenue in ${st.cur}${st.cur === 'USD' ? ' (derived)' : ''}.`;
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.g) { st.group = b.dataset.g; controls(); render(); }
+  else if (b.dataset.cur) { st.cur = b.dataset.cur; store.set('pip-currency', st.cur); controls(); render(); }
+  else if (b.dataset.sort) { const s = b.dataset.sort; st.dir = st.sort === s ? -st.dir : (s === 'name' ? 1 : -1); st.sort = s; render(); }
+});
+$('q').addEventListener('input', e => { st.q = e.target.value; render(); });
+controls(); render();

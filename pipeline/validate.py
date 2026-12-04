@@ -49,5 +49,9 @@ def validate(wb, registry, tidy, flags_missing=()) -> Report:
                 va, vb = ser[a], ser[b]
                 if va > 0 and vb > 0 and (vb / va > 3 or va / vb > 3) and max(va, vb) >= 100:
                     rep.review.append(f"{iso} {num}: {a} {va:g} -> {b} {vb:g} (x{max(vb / va, va / vb):.1f})")
+    for kind, rows in (("operator", wb.operators), ("regulator", wb.regulators)):
+        for iso2, row in rows.items():
+            if row.get("numeric_name"):
+                rep.warnings.append(f"{iso2}: {kind} name is stored as a number ({row['name']}) in the workbook; shown as is")
     rep.info["missing_operator_or_regulator"] = [f"{iso}: no {kind}" for iso, kind in flags_missing]
     return rep

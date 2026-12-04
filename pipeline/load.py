@@ -40,6 +40,17 @@ def indicator_number(code: str) -> str:
     return code.split(" ", 1)[0].strip()
 
 
+def fix_mojibake(s: str) -> str:
+    """Some workbook names are UTF-8 read as Windows-1252 ("AlgÃ©rie" for "Algérie").
+    Re-decoding restores the workbook's own text; anything that does not round-trip is kept as is."""
+    if not any(c in s for c in "ÃÂÄÅÈÉâ"):
+        return s
+    try:
+        return s.encode("cp1252").decode("utf-8")
+    except UnicodeError:
+        return s
+
+
 def load_registry(path: Path = config.REGISTRY_FILE) -> list[dict]:
     with open(path, encoding="utf-8-sig", newline="") as fh:
         rows = [r for r in csv.DictReader(fh) if r["status"].strip() == "published"]
@@ -83,7 +94,11 @@ def load_workbook(path: Path = config.SOURCE_FILE) -> Workbook:
         out: dict[str, dict] = {}
         for r in rs:
             if r and r[1]:
-                out[str(r[1]).strip()] = {"name": r[3], "type": r[4], "url": r[5]}
+                name = r[3]
+                if isinstance(name, float) and name.is_integer():
+                    name = int(name)
+                out[str(r[1]).strip()] = {"name": None if name is None else fix_mojibake(str(name).strip()), "type": r[4], "url": r[5],
+                                          "numeric_name": isinstance(name, (int, float))}
         return out
 
     operators = facts_sheet("OPERATOR_FACTS")

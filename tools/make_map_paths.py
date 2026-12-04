@@ -12,6 +12,24 @@ import math
 import sys
 
 
+def split_antimeridian(pts, jump=300):
+    """Rings that cross the date line (Russia, Fiji) would draw a line across the map.
+    Natural Earth cuts them at 180 degrees, so each run on one side closes along the edge."""
+    n = len(pts)
+    cuts = [i for i in range(n) if abs(pts[i][0] - pts[i - 1][0]) > jump]
+    if not cuts:
+        return [pts]
+    pts = pts[cuts[0]:] + pts[:cuts[0]]
+    runs, cur = [], [pts[0]]
+    for a, b in zip(pts, pts[1:]):
+        if abs(b[0] - a[0]) > jump:
+            runs.append(cur)
+            cur = []
+        cur.append(b)
+    runs.append(cur)
+    return [r for r in runs if len(r) > 2]
+
+
 def main(topo_path: str, codes_path: str, out="site/vendor/world-110m-paths.json") -> None:
     t = json.load(open(topo_path))
     num_to_a3 = {c[2]: c[1] for c in json.load(open(codes_path))}
@@ -51,10 +69,10 @@ def main(topo_path: str, codes_path: str, out="site/vendor/world-110m-paths.json
         d = ""
         for poly in polys:
             for r in poly:
-                xy = [proj(*p) for p in ring(r)]
-                xs += [p[0] for p in xy]
-                ys += [p[1] for p in xy]
-                d += "M" + "L".join(f"{x:.1f},{y:.1f}" for x, y in xy) + "Z"
+                for xy in split_antimeridian([proj(*p) for p in ring(r)]):
+                    xs += [p[0] for p in xy]
+                    ys += [p[1] for p in xy]
+                    d += "M" + "L".join(f"{x:.1f},{y:.1f}" for x, y in xy) + "Z"
         paths[a3] = d
     vb = [round(min(xs)), round(min(ys)), round(max(xs) - min(xs)), round(max(ys) - min(ys))]
     json.dump({"viewBox": vb, "paths": paths}, open(out, "w"), separators=(",", ":"))
