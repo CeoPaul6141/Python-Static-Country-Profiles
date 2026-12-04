@@ -210,7 +210,9 @@ function ledger() {
 }
 
 const IDX = [['Letter post', '--c-net', ['9.2'], ['9.2', '9.3', '9.4']], ['Parcels', '--c-vol', ['10.4'], ['10.4', '10.5', '10.6']], ['Express', '--c-rev', ['10.1'], ['10.1', '10.2', '10.3']]];
-const ist = { scope: 'dom', log: true, start: null };
+const ist = { scope: 'dom', log: false, start: null };
+const IDX_DEFAULT = 2015;
+const pctLbl = x => { const p = x - 100, a = Math.abs(p); if (a < 0.05) return '0%'; return (p > 0.05 ? '+' : p < -0.05 ? '−' : '') + (a >= 10 ? Math.round(a).toLocaleString('en-US') : a.toFixed(1)) + '%'; };
 const idxVal = (p, y) => { const ks = ist.scope === 'dom' ? p[2] : p[3]; let s = 0; for (const k of ks) { const x = v(k, y); if (x == null) return null; s += x; } return s; };
 const idxFirst = () => { let f = 9999; for (const p of IDX) for (let y = FIRST; y <= LAST; y++) if (idxVal(p, y) != null) { f = Math.min(f, y); break; } return f; };
 const idxEl = $('idx');
@@ -231,18 +233,18 @@ function drawIdx() {
     lo = Math.max(lo, 0.5); const L = Math.log10;
     ticks = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000].filter(x => x >= lo / 1.5 && x <= hi * 1.5);
     const a = L(Math.min(lo, ticks[0])), b = L(Math.max(hi, ticks[ticks.length - 1])); Y = x => pt + (1 - (L(Math.max(x, 0.5)) - a) / (b - a || 1)) * (H - pt - pb);
-  } else { ticks = axis(Math.min(0, lo), hi, 5); const a = ticks[0], b = ticks[ticks.length - 1]; Y = x => pt + (1 - (x - a) / (b - a)) * (H - pt - pb); }
-  const pl = Math.max(W < 520 ? 36 : 46, 10 + 6.6 * Math.max(...ticks.map(x => x.toLocaleString('en-US').length)));
+  } else { ticks = axis(Math.min(0, lo - 100), Math.max(0, hi - 100), 5).map(x => x + 100); const a = ticks[0], b = ticks[ticks.length - 1]; Y = x => pt + (1 - (x - a) / (b - a)) * (H - pt - pb); }
+  const pl = Math.max(W < 520 ? 36 : 46, 10 + 6.6 * Math.max(...ticks.map(x => pctLbl(x).length)));
   const n = Math.max(1, end - start), X = y => pl + (y - start) / n * (W - pl - pr);
-  let s = ticks.map(x => `<line x1="${pl}" x2="${W - pr}" y1="${Y(x)}" y2="${Y(x)}" stroke="${x === 100 ? 'var(--ink)' : 'var(--line)'}" ${x === 100 ? 'stroke-dasharray="4 3"' : ''}/><text x="${pl - 6}" y="${Y(x) + 4}" text-anchor="end" font-size="11" fill="var(--mute)">${x.toLocaleString('en-US')}</text>`).join('');
+  let s = ticks.map(x => `<line x1="${pl}" x2="${W - pr}" y1="${Y(x)}" y2="${Y(x)}" stroke="${Math.abs(x - 100) < 1e-9 ? 'var(--ink)' : 'var(--line)'}" ${Math.abs(x - 100) < 1e-9 ? 'stroke-dasharray="4 3"' : ''}/><text x="${pl - 6}" y="${Y(x) + 4}" text-anchor="end" font-size="11" fill="var(--mute)">${pctLbl(x)}</text>`).join('');
   const every = Math.ceil((end - start + 1) / (W < 520 ? 6 : 13));
   for (let y = start; y <= end; y++) if ((y - start) % every === 0 || y === end) s += `<text x="${X(y)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--mute)">${W < 520 ? "'" + String(y).slice(2) : y}</text>`;
   for (const d of data) {
     let path = '', pen = false;
     d.pts.forEach(([y, x]) => { if (x == null || x <= 0) { pen = false; return; } path += (pen ? 'L' : 'M') + X(y).toFixed(1) + ',' + Y(x).toFixed(1); pen = true; });
-    s += `<path d="${path}" fill="none" stroke="var(${d.p[1]})" stroke-width="2.2" stroke-linejoin="round"/>` + d.pts.filter(q => q[1] != null && q[1] > 0).map(([y, x]) => `<circle cx="${X(y)}" cy="${Y(x)}" r="${end - start > 15 ? 2 : 3}" fill="var(${d.p[1]})"><title>${d.p[0]} ${y}: ${x.toFixed(1)} (raw ${comp(idxVal(d.p, y))})</title></circle>`).join('');
+    s += `<path d="${path}" fill="none" stroke="var(${d.p[1]})" stroke-width="2.2" stroke-linejoin="round"/>` + d.pts.filter(q => q[1] != null && q[1] > 0).map(([y, x]) => `<circle cx="${X(y)}" cy="${Y(x)}" r="${end - start > 15 ? 2 : 3}" fill="var(${d.p[1]})"><title>${d.p[0]} ${y}: ${pctLbl(x)} since ${d.b.y} (${comp(idxVal(d.p, y))} items)</title></circle>`).join('');
   }
-  idxEl.innerHTML = `<svg role="img" aria-label="Indexed volume trend, start year = 100">${s}</svg>`;
+  idxEl.innerHTML = `<svg role="img" aria-label="Volume change since the start year, in percent">${s}</svg>`;
 }
 const roI = new ResizeObserver(drawIdx); roI.observe(idxEl);
 function idx() {
@@ -250,14 +252,15 @@ function idx() {
   if (f === 9999) { $('idxsub').textContent = `No letter-post, parcel or express volumes reported for ${P.name}.`; r.disabled = true; idxEl.innerHTML = ''; $('idxl').innerHTML = ''; return; }
   const maxStart = Math.max(f, st.y - 1);
   r.min = f; r.max = maxStart;
-  if (ist.start == null || ist.start < f) ist.start = f;
+  if (ist.start == null) ist.start = Math.max(f, IDX_DEFAULT);
+  if (ist.start < f) ist.start = f;
   if (ist.start > maxStart) ist.start = maxStart;
   r.value = ist.start; $('idxy').textContent = ist.start;
-  $('idxsub').textContent = `Designated operator · ${ist.scope === 'dom' ? 'domestic items' : 'domestic plus international dispatch and receipt'}, ${ist.start} = 100, to ${st.y}. Data for ${P.name} starts in ${f}.`;
+  $('idxsub').textContent = `Designated operator · ${ist.scope === 'dom' ? 'domestic items' : 'domestic plus international dispatch and receipt'}, % change from ${ist.start} to ${st.y}. Data for ${P.name} starts in ${f}.`;
   $('idxscope').innerHTML = '<label>Scope</label>' + [['dom', 'Domestic'], ['all', 'All flows']].map(([k, l]) => `<button data-is="${k}" class="${k === ist.scope ? 'on' : ''}" aria-pressed="${k === ist.scope}">${l}</button>`).join('');
   $('idxscale').innerHTML = '<label>Scale</label>' + [['lin', 'Linear'], ['log', 'Log']].map(([k, l]) => `<button data-il="${k}" class="${(k === 'log') === ist.log ? 'on' : ''}" aria-pressed="${(k === 'log') === ist.log}">${l}</button>`).join('');
   const data = idxData();
-  $('idxl').innerHTML = data.map(d => { const last = [...d.pts].reverse().find(q => q[1] != null); return `<span><i style="background:var(${d.p[1]});height:3px"></i>${d.p[0]} ${last ? `<b>${last[1].toFixed(0)}</b> in ${last[0]}` : 'not reported'}${d.b && d.b.y !== ist.start ? ` (base ${d.b.y})` : ''}</span>`; }).join('');
+  $('idxl').innerHTML = data.map(d => { const last = [...d.pts].reverse().find(q => q[1] != null); return `<span><i style="background:var(${d.p[1]});height:3px"></i>${d.p[0]} ${last ? `<b>${pctLbl(last[1])}</b> in ${last[0]}` : 'not reported'}${d.b && d.b.y !== ist.start ? ` (base ${d.b.y})` : ''}</span>`; }).join('');
   drawIdx();
 }
 $('idxr').addEventListener('input', e => { ist.start = +e.target.value; idx(); });

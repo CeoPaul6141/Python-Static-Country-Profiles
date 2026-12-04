@@ -138,7 +138,7 @@ def about_content(meta: dict, inds: list[dict]) -> str:
 <h2>Gaps and status codes</h2>
 <p>A missing year stays missing. Nothing is estimated, interpolated or carried forward. Where the workbook marks a value as <i>no data</i> (ND) or <i>not applicable</i> (NA), the site shows that label. Notes attached to a value in the workbook are shown beside it.</p>
 <h2>Change and trends</h2>
-<p>Change compares a value with the previous year that has a value, which may be more than one year earlier: the page always says which year. Percentages change in percentage points. Indexed trends divide each series by its own value in the start year. Green and red show the direction of change only, not whether it is good or bad.</p>
+<p>Change compares a value with the previous year that has a value, which may be more than one year earlier: the page always says which year. Percentages change in percentage points. The volume trend chart shows the percentage change from each series' own value in the start year (2015 by default): a decline is negative and growth is positive. Green and red show the direction of change only, not whether it is good or bad.</p>
 <h2>Currencies</h2>
 <p>Financial values are reported in SDR (Special Drawing Rights). On country pages they can also be shown in local currency or US dollars:</p>
 <ul><li><b>Local currency</b> = SDR × the country's exchange rate for the same year (indicator 1.5, national currency per SDR). With no rate that year, no local value is shown.</li>

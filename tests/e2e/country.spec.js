@@ -33,8 +33,10 @@ test('Morocco profile matches the agreed mockup values', async ({ page }) => {
   expect(page.url()).toContain('#y2022');
 
   // Indexed trend responds to the slider.
-  await page.locator('#idxr').fill('2015');
   await expect(page.locator('#idxy')).toHaveText('2015');
+  await expect(page.locator('#idxl')).toContainText(/Letter post −\d+% in 2022/);
+  await page.locator('#idxr').fill('2010');
+  await expect(page.locator('#idxy')).toHaveText('2010');
   expect(errors).toEqual([]);
 });
 
@@ -65,4 +67,11 @@ test('nothing overflows a 360 px screen', async ({ page }) => {
 test('directory links to every country page', async ({ page }) => {
   await page.goto('countries/');
   await expect(page.locator('#list a.cname')).toHaveCount(214);
+});
+
+test('volume trend starts in 2015 and shows growth in percent', async ({ page }) => {
+  await page.goto('countries/morocco/');
+  await expect(page.locator('#idxy')).toHaveText('2015');
+  await expect(page.locator('#idxl')).toContainText('Letter post −53% in 2024');
+  await expect(page.locator('#idx svg text', { hasText: /^0%$/ })).toHaveCount(1);
 });
