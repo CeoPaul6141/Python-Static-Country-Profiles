@@ -1,0 +1,2 @@
+# Python Static Country Profiles
+
