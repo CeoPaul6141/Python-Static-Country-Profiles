@@ -13,6 +13,7 @@ from . import aggregate as agg
 from . import config, currency, derive
 from .load import load_registry, load_workbook
 from .normalise import BuildError, normalise
+from .site import render
 from .validate import validate
 
 YEARS = range(config.FIRST_YEAR, config.LAST_YEAR + 1)
@@ -204,12 +205,16 @@ def main() -> int:
         return 1
     config.DIST.mkdir(exist_ok=True)
     result = write(registry, wb, tidy)
+    site = render(config.DIST)
     rep = validate(wb, registry, tidy, result["missing"])
+    rep.info["pages"] = site["pages"]
+    rep.info["missing_flags"] = site["missing_flags"]
     rep.info["meta"] = result["meta"]
     dump(config.DIST / "build-report.json", rep.as_dict())
     m = result["meta"]
     print(f"{m['countries']} countries, {m['observations']:,} observations, {len(registry)} indicators "
           f"in {time.time() - t0:.0f}s")
+    print(f"{rep.info['pages']} country pages; flags missing for: {rep.info['missing_flags'] or 'none'}")
     print(f"Dropped items: {rep.info['dropped_items']}")
     print(f"Excluded administrations: {rep.info['excluded_administrations']}")
     print(f"{len(rep.warnings)} warnings, {len(rep.review)} large year-on-year jumps to review, "
