@@ -1,0 +1,92 @@
+"""Read the workbook and the indicator register. No transformation here."""
+from __future__ import annotations
+
+import csv
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import openpyxl
+
+from . import config
+
+
+@dataclass
+class RawFact:
+    group: str
+    administration: str
+    year: int
+    item: str
+    value: object
+    remark: object
+    info: object
+    ref: object
+
+
+@dataclass
+class Workbook:
+    facts: list[RawFact]
+    countries: list[dict]
+    operators: dict[str, dict]
+    regulators: dict[str, dict]
+    stacked_rows: int | None
+    sheet_rows: dict[str, int] = field(default_factory=dict)
+
+
+def indicator_number(code: str) -> str:
+    """Leading token of a source_indicator_code, e.g. '4.10 Number of ...' -> '4.10'.
+
+    Never use the register's indicator_number column: export turned 4.10 into 4.1.
+    """
+    return code.split(" ", 1)[0].strip()
+
+
+def load_registry(path: Path = config.REGISTRY_FILE) -> list[dict]:
+    with open(path, encoding="utf-8-sig", newline="") as fh:
+        rows = [r for r in csv.DictReader(fh) if r["status"].strip() == "published"]
+    for r in rows:
+        r["number"] = indicator_number(r["source_indicator_code"])
+        r["sort_order"] = int(r["sort_order"])
+    return rows
+
+
+def _rows(ws):
+    it = ws.iter_rows(values_only=True)
+    header = next(it)
+    return header, it
+
+
+def load_workbook(path: Path = config.SOURCE_FILE) -> Workbook:
+    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    facts: list[RawFact] = []
+    sheet_rows: dict[str, int] = {}
+    for name in config.REGIONAL_SHEETS:
+        _, rows = _rows(wb[name])
+        n = 0
+        for r in rows:
+            if r is None or len(r) < 5 or r[1] is None or r[3] is None:
+                continue
+            g, a, y, it, v = r[:5]
+            rem, info, ref = (list(r[5:8]) + [None] * 3)[:3]
+            facts.append(RawFact(str(g), str(a).strip(), int(y), str(it).strip(), v, rem, info, ref))
+            n += 1
+        sheet_rows[name] = n
+
+    stacked = wb[config.STACKED_SHEET].max_row - 1 if config.STACKED_SHEET in wb.sheetnames else None
+
+    hdr, rows = _rows(wb["DIM_COUNTRY"])
+    keys = ["country", "iso3", "iso2", "development_stage", "stage_code", "region", "income_group",
+            "un_status", "price_level_index", "grouping", "upu_member_name", "currency"]
+    countries = [dict(zip(keys, r[: len(keys)])) for r in rows if r and r[0]]
+
+    def facts_sheet(name: str) -> dict[str, dict]:
+        _, rs = _rows(wb[name])
+        out: dict[str, dict] = {}
+        for r in rs:
+            if r and r[1]:
+                out[str(r[1]).strip()] = {"name": r[3], "type": r[4], "url": r[5]}
+        return out
+
+    operators = facts_sheet("OPERATOR_FACTS")
+    regulators = facts_sheet("REGULATOR_FACTS")
+    wb.close()
+    return Workbook(facts, countries, operators, regulators, stacked, sheet_rows)
