@@ -71,3 +71,19 @@ def test_unmatched_administration_fails():
 def test_weighted_average():
     assert aggregate.aggregate("weighted-average", {"A": 10, "B": 20}, {"A": 1, "B": 3}) == {"value": 17.5, "n": 2}
     assert aggregate.aggregate("latest", {"A": 1}) is None
+
+
+def test_mojibake_names_are_repaired():
+    from pipeline.load import fix_mojibake
+    assert fix_mojibake("AlgÃ©rie Poste") == "Algérie Poste"
+    assert fix_mojibake("Poșta Română") == "Poșta Română"
+
+
+def test_map_has_no_date_line_streaks():
+    import json
+    from pipeline import config
+    d = json.loads((config.ROOT / "site" / "vendor" / "world-110m-paths.json").read_text())
+    for iso, p in d["paths"].items():
+        for ring in p.split("M")[1:]:
+            xs = [float(s.split(",")[0]) for s in ring.rstrip("Z").split("L")]
+            assert all(abs(a - b) < 150 for a, b in zip(xs, xs[1:] + xs[:1])), iso

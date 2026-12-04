@@ -7,7 +7,7 @@ import re
 import shutil
 from pathlib import Path
 
-from . import config
+from . import config, pages
 
 SITE = config.ROOT / "site"
 TEMPLATES = SITE / "templates"
@@ -16,7 +16,7 @@ VENDOR = SITE / "vendor"
 # (label, path). Pages not built yet are shown in the navigation as disabled.
 NAV = [("Global", ""), ("Countries", "countries/"), ("Map", "map/"), ("Compare", "compare/"),
        ("Indicators", "indicators/"), ("About the data", "about/")]
-BUILT = {"", "countries/"}
+BUILT = {"", "countries/", "map/", "indicators/", "about/"}
 
 
 def _tpl(name: str) -> str:
@@ -103,36 +103,6 @@ def render(dist: Path = config.DIST) -> dict:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(page, encoding="utf-8")
 
-    for path, root in (("countries/", "../"), ("", "")):
-        (dist / path).mkdir(parents=True, exist_ok=True)
-        (dist / path / "index.html").write_text(directory_page(directory, meta, root, path, missing_flags), encoding="utf-8")
+    pages.render_pages(dist, directory, meta, chrome, missing_flags)
     (dist / ".nojekyll").write_text("")
     return {"pages": len(directory), "missing_flags": missing_flags}
-
-
-def directory_page(directory: list[dict], meta: dict, root: str, active: str, missing_flags=()) -> str:
-    """Basic country list. The full directory (search, key figures) comes in milestone 3."""
-    by_region: dict[str, list[dict]] = {}
-    for c in sorted(directory, key=lambda c: c["name"]):
-        region = re.sub(r"\s*\(.*\)$", "", c.get("region") or "Other")
-        by_region.setdefault(region, []).append(c)
-    def item(c: dict) -> str:
-        iso2 = c.get("iso2") or ""
-        img = (f'<img src="{root}assets/flags/{html.escape(iso2.lower())}.svg" alt="" width="20" height="15" loading="lazy">'
-               if iso2 and iso2 not in missing_flags else "")
-        return f'<li>{img}<a href="{root}countries/{html.escape(c["slug"])}/">{html.escape(c["name"])}</a></li>'
-
-    body = "".join(f"<h3>{html.escape(r)}</h3>" + "".join(item(c) for c in cs) for r, cs in sorted(by_region.items()))
-    parts = chrome(root, active, meta)
-    title = "Countries" if active else "Postal Intelligence Portal"
-    return f"""<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} · Postal Intelligence Portal</title>
-<meta name="description" content="Postal sector profiles for {meta['countries']} countries and territories, {meta['years'][0]}–{meta['years'][1]}.">
-<meta property="og:site_name" content="Postal Intelligence Portal">
-<link rel="icon" href="{root}assets/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="{root}assets/css/site.css"></head>
-<body>{parts['header']}
-<main class="wrap" id="main"><section class="hero"><h1>Country profiles</h1>
-<p class="sub">{meta['countries']} countries and territories · UPU Postal Statistics {meta['years'][0]}–{meta['years'][1]}</p></section>
-<ul class="dir">{body}</ul></main>{parts['footer']}</body></html>"""

@@ -64,5 +64,5 @@ test('nothing overflows a 360 px screen', async ({ page }) => {
 
 test('directory links to every country page', async ({ page }) => {
   await page.goto('countries/');
-  await expect(page.locator('.dir a')).toHaveCount(214);
+  await expect(page.locator('#list a.cname')).toHaveCount(214);
 });

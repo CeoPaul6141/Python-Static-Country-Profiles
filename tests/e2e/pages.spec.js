@@ -1,0 +1,66 @@
+const { test, expect } = require('@playwright/test');
+
+function watchErrors(page) {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('requestfailed', r => errors.push('request failed: ' + r.url()));
+  page.on('request', r => { if (!r.url().startsWith('http://127.0.0.1:8765/')) errors.push('third-party request: ' + r.url()); });
+  return errors;
+}
+
+test('home shows world totals for reporting countries', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('./');
+  await expect(page.locator('.htile')).toHaveCount(6);
+  await expect(page.locator('.htile').first()).toContainText('reporting countries');
+  await page.click('.cta a:has-text("Browse countries")');
+  await expect(page).toHaveURL(/countries\/$/);
+  expect(errors).toEqual([]);
+});
+
+test('directory searches, groups and sorts', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('countries/');
+  await expect(page.locator('#list tbody tr').first()).toBeVisible();
+  await page.fill('#q', 'moroc');
+  await expect(page.locator('#list tbody tr:not(.gh)')).toHaveCount(1);
+  await expect(page.locator('#list tbody tr:not(.gh)')).toContainText('Morocco');
+  await page.fill('#q', '');
+  await page.click('#grp button:has-text("UPU group")');
+  await expect(page.locator('#list')).toContainText('Arab');
+  await page.click('#list button[data-sort="9.2"]');
+  await page.click('#cur button:has-text("USD")');
+  await expect(page.locator('#list')).toContainText('USD');
+  await page.locator('#list a', { hasText: 'Morocco' }).click();
+  await expect(page.locator('h1')).toContainText('Morocco');
+  expect(errors).toEqual([]);
+});
+
+test('map draws, ranks and follows the hash', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('map/#i=9.2&y=2024');
+  await expect(page.locator('#map path').first()).toBeVisible();
+  await expect(page.locator('#rank tr').nth(1)).toBeVisible();
+  await expect(page.locator('#mtitle')).toContainText('letter');
+  await page.selectOption('#ind', '5.1');
+  await expect(page.locator('#cur button')).toHaveCount(2);
+  await page.click('#cur button:has-text("USD")');
+  await expect(page.locator('#rank')).toContainText('USD');
+  expect(page.url()).toContain('i=5.1');
+  await page.locator('#map path[data-i="MAR"]').click();
+  await expect(page.locator('h1')).toContainText('Morocco');
+  expect(errors).toEqual([]);
+});
+
+test('indicators and about pages render', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('indicators/');
+  await expect(page.locator('table.dirt tbody tr').nth(5)).toBeVisible();
+  await page.locator('a[href*="map/#i=9.2"]').first().click();
+  await expect(page.locator('#mtitle')).toContainText('letter');
+  await page.goto('about/');
+  await expect(page.locator('h1')).toHaveText('About the data');
+  await expect(page.locator('nav a[aria-disabled]')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

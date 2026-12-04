@@ -33,6 +33,20 @@ def ykeys(d: dict) -> dict:
     return {str(y): (r(v) if isinstance(v, (int, float)) else v) for y, v in sorted(d.items())}
 
 
+KEY_FIGURES = ("1.2", "9.2", "10.4", "10.1", "4.1", "3.1", "5.1")
+
+
+def key_figures(vals: dict) -> dict:
+    """Latest reported value and year for the directory's key columns (financials in SDR)."""
+    out = {}
+    for n in KEY_FIGURES:
+        s = vals.get(n, {})
+        if s:
+            y = max(s)
+            out[n] = [r(s[y]), y]
+    return out
+
+
 def safe_url(u) -> str | None:
     return u.strip() if isinstance(u, str) and u.strip().startswith("https://") else None
 
@@ -166,13 +180,16 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
         directory.append({k: profile[k] for k in ("iso3", "iso2", "name", "slug", "region", "upu_group",
                                                    "income_group", "currency", "latest_year")}
                          | {"operator": op["name"] if op else None, "regulator": rg["name"] if rg else None,
-                            "coverage": coverage})
+                            "coverage": coverage, "key": key_figures(vals),
+                            "has_flag": bool(iso2) and (config.ROOT / "site" / "vendor" / "flag-icons" / "4x3" / f"{iso2.lower()}.svg").exists()})
 
     dump(data / "countries.json", directory)
+    coverage_by = {num: {str(y): sum(1 for i in isos if y in tidy.values[i].get(num, {})) for y in YEARS}
+                   for num in reg}
     dump(data / "indicators.json", [{k: x[k] for k in (
         "number", "source_indicator_code", "display_name", "source_scope", "family", "scope", "unit",
         "display_format", "sort_order", "country_key", "country_section", "map_eligible", "rank_eligible",
-        "group_aggregation", "direction", "mail_class")} for x in registry])
+        "group_aggregation", "direction", "mail_class")} | {"coverage": coverage_by[x["number"]]} for x in registry])
     for num, d in maps.items():
         dump(data / "map" / f"{num}.json", d)
     for num, d in rankings.items():
