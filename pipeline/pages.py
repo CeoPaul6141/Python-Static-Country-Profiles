@@ -12,9 +12,11 @@ TEMPLATES = Path(__file__).resolve().parent.parent / "site" / "templates"
 e = html.escape
 
 
-def _page(chrome, meta, path: str, title: str, description: str, content: str, script: str = "") -> str:
+def _page(chrome, meta, path: str, title: str, description: str, content: str, script: str = "",
+          root: str | None = None) -> str:
     from .site import fill  # local import to avoid a cycle
-    root = "../" * path.count("/")
+    if root is None:
+        root = "../" * path.count("/")
     parts = chrome(root, path, meta)
     tag = f'<script type="module" src="{root}assets/js/{script}"></script>' if script else ""
     return fill((TEMPLATES / "page.html").read_text(encoding="utf-8"), parts | {
@@ -47,8 +49,30 @@ def render_pages(dist: Path, directory: list[dict], meta: dict, chrome, missing_
     _write(dist, "indicators/", _page(chrome, meta, "indicators/", "Indicators · Postal Intelligence Portal",
                                       f"The {len(inds)} postal indicators on this site, with units and coverage.",
                                       indicators_content(inds, meta)))
+    not_found(dist, meta, chrome)
+    seo_files(dist, directory, meta)
     _write(dist, "about/", _page(chrome, meta, "about/", "About the data · Postal Intelligence Portal",
                                  "Where the figures come from and how they are processed.", about_content(meta, inds)))
+
+
+def not_found(dist: Path, meta: dict, chrome) -> None:
+    """GitHub Pages serves 404.html at any missing path, so links must be absolute."""
+    content = """<section class="hero"><h1>Page not found</h1>
+<p class="sub">There is no page at this address. It may have moved, or the link may be mistyped.</p>
+<div class="cta"><a href="{{root}}countries/">Browse countries</a><a class="alt" href="{{root}}">Home</a></div></section>"""
+    page = _page(chrome, meta, "404.html", "Page not found · Postal Intelligence Portal",
+                 "Page not found.", content, root="/")
+    page = page.replace('<link rel="canonical" href="https://postalsector.com/404.html">', '<meta name="robots" content="noindex">')
+    (dist / "404.html").write_text(page, encoding="utf-8")
+
+
+def seo_files(dist: Path, directory: list[dict], meta: dict) -> None:
+    base = f"https://{meta.get('domain', 'postalsector.com')}/"
+    paths = ["", "countries/", "map/", "indicators/", "about/"] + [f"countries/{c['slug']}/" for c in directory]
+    urls = "".join(f"<url><loc>{base}{p}</loc><lastmod>{meta['built'][:10]}</lastmod></url>" for p in paths)
+    (dist / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
+                                      f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n')
+    (dist / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {base}sitemap.xml\n")
 
 
 def directory_content(directory: list[dict], meta: dict) -> str:
