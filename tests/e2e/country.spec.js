@@ -1,0 +1,68 @@
+const { test, expect } = require('@playwright/test');
+
+function watchErrors(page) {
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('requestfailed', r => errors.push('request failed: ' + r.url()));
+  page.on('request', r => { if (!r.url().startsWith('http://127.0.0.1:8765/')) errors.push('third-party request: ' + r.url()); });
+  return errors;
+}
+
+test('Morocco profile matches the agreed mockup values', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('countries/morocco/');
+  await expect(page.locator('h1')).toContainText('Morocco');
+  const letters = page.locator('.tile[data-c="9.2"]');
+  await expect(letters.locator('.val')).toHaveText('92.19m');
+  await expect(letters.locator('.chg')).toContainText('−4.5%');
+  await expect(page.locator('a.chip', { hasText: 'Poste Maroc' })).toHaveAttribute('href', 'https://www.poste.ma');
+  await expect(page.locator('#pos .rank')).toContainText('#41');
+
+  // Currency switch: MAD on the tile, SDR in comparisons; USD in both.
+  await page.click('button[data-cur="LCU"]');
+  await expect(page.locator('.tile[data-c="5.1"] .val')).toHaveText('MAD 6.39bn');
+  await page.click('.tile[data-c="5.1"]');
+  await expect(page.locator('#pos .peer.me')).toContainText('SDR 484.44m');
+  await page.click('button[data-cur="USD"]');
+  await expect(page.locator('#pos .peer.me')).toContainText('USD 644.30m');
+
+  // Year switch updates tiles and the URL.
+  await page.click('button[data-y="2022"]');
+  await expect(page.locator('.tile[data-c="9.2"] .val')).toHaveText('100.02m');
+  expect(page.url()).toContain('#y2022');
+
+  // Indexed trend responds to the slider.
+  await page.locator('#idxr').fill('2015');
+  await expect(page.locator('#idxy')).toHaveText('2015');
+  expect(errors).toEqual([]);
+});
+
+for (const slug of ['united-states-of-america', 'germany', 'brazil', 'ascension', 'tuvalu']) {
+  test(`${slug} renders without errors`, async ({ page }) => {
+    const errors = watchErrors(page);
+    const res = await page.goto(`countries/${slug}/`);
+    expect(res.status()).toBe(200);
+    await expect(page.locator('#tiles .tile').first()).toBeVisible();
+    await expect(page.locator('#led tbody tr')).toHaveCount(77);
+    expect(errors).toEqual([]);
+  });
+}
+
+test('USD countries get no duplicate local-currency button', async ({ page }) => {
+  await page.goto('countries/united-states-of-america/');
+  await expect(page.locator('#curs button')).toHaveText(['SDR', 'USD']);
+});
+
+test('nothing overflows a 360 px screen', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto('countries/morocco/');
+  await expect(page.locator('#tiles .tile').first()).toBeVisible();
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(360);
+});
+
+test('directory links to every country page', async ({ page }) => {
+  await page.goto('countries/');
+  await expect(page.locator('.dir a')).toHaveCount(214);
+});

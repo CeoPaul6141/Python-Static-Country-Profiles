@@ -1,0 +1,277 @@
+// Country profile page. Ported from docs/reference/country-profile-mockup.html.
+// Reads dist/data JSON written by the pipeline. All workbook text is escaped before use.
+const root = document.documentElement.dataset.root || '/';
+const ISO3 = document.documentElement.dataset.iso3;
+const get = p => fetch(root + 'data/' + p).then(r => { if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); });
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+const [P, INDS, META, DIR, MAP] = await Promise.all([
+  get(`countries/${ISO3}.json`), get('indicators.json'), get('meta.json'), get('countries.json'), get('map-paths.json'),
+]);
+
+const LAST = META.years[1], FIRST = META.years[0];
+const YEARS = Array.from({ length: 10 }, (_, i) => LAST - i), SPAN = [...YEARS].reverse(), S0 = SPAN[0];
+const IND = Object.fromEntries(INDS.map(i => [i.number, i]));
+const NAME = Object.fromEntries(DIR.map(c => [c.iso3, c.name]));
+const PEERS = new Set(DIR.filter(c => c.upu_group && c.upu_group === P.upu_group).map(c => c.iso3));
+const groupLabel = (P.upu_group || '').replace('Developing countries - ', '');
+const isM = c => IND[c]?.unit === 'SDR';
+// Local currency is offered only when it differs from SDR/USD and the workbook has a rate.
+const hasLCU = !!(P.currency && !['USD', 'SDR'].includes(P.currency) && P.series['1.5'] && Object.keys(P.series['1.5']).length);
+const CUR = { SDR: 'SDR', ...(hasLCU ? { LCU: P.currency } : {}), USD: 'USD' };
+const KEY = { SDR: 'sdr', LCU: 'lcu', USD: 'usd' };
+
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
+const hashYear = +(location.hash.match(/^#y(\d{4})$/) || [])[1];
+const st = {
+  y: YEARS.includes(hashYear) ? hashYear : (YEARS.includes(P.latest_year) ? P.latest_year : LAST),
+  sec: 'all', sel: '9.2', prod: 'all',
+  cur: CUR[store.get('pip-currency')] ? store.get('pip-currency') : 'SDR',
+};
+
+const S = c => { const s = P.series[c]; if (!s) return {}; return isM(c) ? (s[KEY[st.cur]] || {}) : s; };
+const v = (c, y) => S(c)[y];
+const latest = (c, y) => { const s = S(c); for (let k = y; k >= FIRST; k--) if (s[k] != null) return { y: k, v: s[k] }; return null; };
+const prev = (c, y) => latest(c, y - 1);
+const SECS = { volumes: ['Mail volumes', '--c-vol'], network: ['Network', '--c-net'], delivery: ['Access and delivery', '--c-acc'], staff: ['Staff', '--c-staff'], revenue: ['Revenue', '--c-rev'], 'whole-market': ['Whole postal market', '--c-mkt'] };
+const secOf = i => i.country_key !== 'yes' ? null : (i.country_section || 'delivery');
+const comp = x => { const a = Math.abs(x); return a >= 1e9 ? (x / 1e9).toFixed(2) + 'bn' : a >= 1e6 ? (x / 1e6).toFixed(2) + 'm' : a >= 1e5 ? (x / 1e3).toFixed(1) + 'k' : Number.isInteger(x) || a >= 100 ? Math.round(x).toLocaleString('en-US') : x.toFixed(2); };
+const pct = c => IND[c].display_format.startsWith('percent');
+function fmt(c, x, label) {
+  if (x == null) return '—';
+  const i = IND[c], f = i.display_format;
+  if (i.unit.startsWith('millions')) return comp(x * 1e6);
+  if (f === 'compact-amount') return (isM(c) ? (label || CUR[st.cur]) + ' ' : '') + comp(x);
+  if (f === 'percent-1dp') return x.toFixed(1) + '%';
+  if (f === 'decimal-2dp') return Math.abs(x) >= 100 ? Math.round(x).toLocaleString('en-US') : x.toFixed(2);
+  if (f === 'decimal-3dp') return x.toFixed(3);
+  if (f === 'ordinal-J+n') return 'J+' + x;
+  return comp(x);
+}
+const unitOf = c => { const u = IND[c].unit; return u === 'SDR' || u === '%' ? '' : u.startsWith('millions') ? 'inhabitants' : u; };
+const statusOf = (c, y) => (P.status[c] || {})[y];
+function change(c, y) {
+  const cur = latest(c, y); if (!cur) return null;
+  const p = prev(c, cur.y); if (!p) return { t: 'first value', k: 'flat', vs: '' };
+  let d, t;
+  if (pct(c)) { d = cur.v - p.v; t = (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d).toFixed(1) + ' pp'; }
+  else if (p.v <= 0 || cur.v < 0) { d = cur.v - p.v; t = (d > 0 ? '+' : d < 0 ? '−' : '') + fmt(c, Math.abs(d)); }
+  else { d = (cur.v / p.v - 1) * 100; t = (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d).toFixed(1) + '%'; }
+  return { t, k: Math.abs(d) < 0.05 ? 'flat' : d > 0 ? 'up' : 'dn', vs: 'vs ' + p.y };
+}
+function spark(c, y, col) {
+  const pts = SPAN.map(k => [k, v(c, k)]), vals = pts.map(p => p[1]).filter(x => x != null);
+  if (vals.length < 2) return '<svg class="spark" aria-hidden="true"></svg>';
+  const lo = Math.min(...vals), hi = Math.max(...vals), X = k => (k - S0) / 9 * 92 + 2, Y = x => hi === lo ? 17 : 30 - (x - lo) / (hi - lo) * 26;
+  let d = '', pen = false;
+  pts.forEach(([k, x]) => { if (x == null) { pen = false; return; } d += (pen ? 'L' : 'M') + X(k).toFixed(1) + ',' + Y(x).toFixed(1); pen = true; });
+  const cur = latest(c, y), dot = cur && cur.y >= S0 ? `<circle cx="${X(cur.y)}" cy="${Y(cur.v)}" r="3" fill="var(${col})" stroke="var(--card)" stroke-width="1.5"/>` : '';
+  return `<svg class="spark" viewBox="0 0 96 34" aria-hidden="true"><path d="${d}" fill="none" stroke="var(${col})" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>${dot}</svg>`;
+}
+const kpis = INDS.filter(i => secOf(i) && secOf(i) !== 'context').sort((a, b) => a.sort_order - b.sort_order);
+
+function header() {
+  const y = st.y;
+  const ext = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2H2v8h8V7.5M7 2h3v3M10 2 5.5 6.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+  const safe = u => /^https:\/\//.test(u || '') ? u : null;
+  const chips = [['Designated operator', P.operator?.name, safe(P.operator?.url)], ['Regulator', P.regulator?.name, safe(P.regulator?.url)], ['Income group', P.income_group], ['Development stage', P.development_stage], ['Currency', P.currency]].filter(c => c[1]);
+  $('chips').innerHTML = chips.map(([k, x, u]) => u ? `<a class="chip" href="${esc(u)}" target="_blank" rel="noopener" title="Open website">${esc(k)} <b>${esc(x)}</b>${ext}</a>` : `<span class="chip">${esc(k)} <b>${esc(x)}</b></span>`).join('');
+  const reported = INDS.filter(i => P.series[i.number] && v(i.number, y) != null).length;
+  const cx = [['1.2', 'Population', ''], ['1.1', 'Area', 'km²'], ['1.5', 'Exchange rate', (P.currency ? esc(P.currency) + ' ' : '') + 'per SDR']].map(([k, l, u]) => { const L = latest(k, y); return `<div><span>${l}</span><strong>${L ? fmt(k, L.v) : '—'}</strong> <small>${u}${L && L.y !== y ? ' · ' + L.y : ''}</small></div>`; });
+  cx.push(`<div><span>Indicators reported in ${y}</span><strong>${reported}</strong> <small>of ${INDS.length}</small></div>`);
+  $('ctx').innerHTML = cx.join('');
+}
+
+function controls() {
+  $('years').innerHTML = '<label>Year</label>' + YEARS.map(y => `<button data-y="${y}" class="${y === st.y ? 'on' : ''}" aria-pressed="${y === st.y}">${y}</button>`).join('');
+  $('curs').innerHTML = '<label>Currency</label>' + Object.entries(CUR).map(([k, l]) => `<button data-cur="${k}" class="${k === st.cur ? 'on' : ''}" aria-pressed="${k === st.cur}" title="${k === 'LCU' ? 'Local currency' : k === 'SDR' ? 'Special Drawing Rights, as reported' : 'US dollars'}">${esc(l)}</button>`).join('');
+  $('secs').innerHTML = '<label>Section</label>' + [['all', 'All']].concat(Object.entries(SECS).map(([k, x]) => [k, x[0]])).map(([k, l]) => `<button data-s="${k}" class="${k === st.sec ? 'on' : ''}" aria-pressed="${k === st.sec}">${l}</button>`).join('');
+}
+
+function tiles() {
+  const y = st.y; let h = '';
+  for (const [k, [t, col]] of Object.entries(SECS)) {
+    if (st.sec !== 'all' && st.sec !== k) continue;
+    const list = kpis.filter(i => secOf(i) === k);
+    h += `<section class="sec" style="--c:var(${col})"><div class="sech"><i></i><h3>${t}</h3><span>${k === 'whole-market' ? 'All licensed operators' : 'Designated operator'} · ${list.length} indicators</span></div><div class="grid">`;
+    h += list.map(i => {
+      const c = i.number, L = latest(c, y), ch = change(c, y), fl = statusOf(c, y);
+      return `<button class="tile${c === st.sel ? ' sel' : ''}" data-c="${esc(c)}" aria-label="${esc(i.display_name)}: ${L ? esc(fmt(c, L.v)) + ' in ' + L.y : 'no data'}"><span class="lbl">${esc(i.display_name)}</span><span class="yr${L && L.y !== y ? ' old' : ''}">${L ? L.y : 'n/a'}</span>
+      <span><span class="val">${L ? fmt(c, L.v) : '—'}</span><br><span class="unit">${L ? esc(unitOf(c)) : fl === 'NA' ? 'Not applicable' : 'No data reported'}</span></span>
+      <span class="foot"><span class="chg ${ch ? ch.k : 'flat'}">${ch ? ch.t : ''}<small>${ch ? ch.vs : ''}</small></span>${spark(c, y, col)}</span></button>`;
+    }).join('');
+    h += '</div></section>';
+  }
+  $('tiles').innerHTML = h;
+}
+
+function axis(lo, hi, n = 4) {
+  if (hi === lo) { hi = lo + 1; }
+  const step = Math.pow(10, Math.floor(Math.log10((hi - lo) / n || 1)));
+  const m = [1, 2, 2.5, 5, 10].find(m => (hi - lo) / (m * step) <= n) * step;
+  const t = []; let x = Math.floor(lo / m) * m; for (; x < hi - 1e-9; x += m) t.push(+x.toFixed(6)); t.push(+x.toFixed(6)); return t;
+}
+const tick = x => x === 0 ? '0' : comp(x).replace(/\.00(?=[a-z])/, '');
+
+const fin = $('fin');
+function drawFin() {
+  $('finh').textContent = `Financial results, ${S0}–${LAST}`;
+  $('finsub').textContent = `Designated operator · operating revenue and expenditure in ${CUR[st.cur]}, with operating result. ${st.cur === 'SDR' ? 'SDR as reported.' : st.cur === 'LCU' ? 'Converted from SDR with the workbook exchange rate for each year (indicator 1.5).' : 'Converted from SDR with the US dollar rate per SDR in the workbook for each year.'} Gaps are unreported years.`;
+  const W = fin.clientWidth, H = fin.clientHeight, pl = W < 520 ? 42 : 56, pb = 24, pt = 10, r = '5.1', e = '5.2', o = '5.3';
+  const vals = SPAN.flatMap(y => [v(r, y), v(e, y), v(o, y)]).filter(x => x != null);
+  if (!vals.length) { fin.innerHTML = '<p class="note">No financial results reported for these years.</p>'; return; }
+  const t = axis(Math.min(0, ...vals), Math.max(0, ...vals)), lo = t[0], hi = t[t.length - 1];
+  const Y = x => pt + (1 - (x - lo) / (hi - lo)) * (H - pt - pb), bw = (W - pl) / SPAN.length, X = i => pl + i * bw;
+  let s = t.map(x => `<line x1="${pl}" x2="${W}" y1="${Y(x)}" y2="${Y(x)}" stroke="var(--line)"/><text x="${pl - 6}" y="${Y(x) + 4}" text-anchor="end" font-size="11" fill="var(--mute)">${tick(x)}</text>`).join('');
+  SPAN.forEach((y, i) => {
+    const g = bw * .18, w = (bw - g * 2) / 2;
+    [[r, '--c-net', 0], [e, '--q2', 1]].forEach(([c, col, j]) => { const x = v(c, y); if (x != null) s += `<rect x="${X(i) + g + j * w}" y="${Y(Math.max(x, 0))}" width="${w - 1}" height="${Math.abs(Y(x) - Y(0))}" fill="var(${col})" opacity="${y === st.y ? 1 : .75}"><title>${y} ${esc(IND[c].display_name)}: ${fmt(c, x)}</title></rect>`; });
+    s += `<text x="${X(i) + bw / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="${y === st.y ? 'var(--ink)' : 'var(--mute)'}" font-weight="${y === st.y ? 600 : 400}">${W < 520 ? "'" + String(y).slice(2) : y}</text>`;
+  });
+  const pts = SPAN.map((y, i) => v(o, y) != null ? [X(i) + bw / 2, Y(v(o, y)), y] : null).filter(Boolean);
+  if (pts.length) s += `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join('')}" fill="none" stroke="var(--red)" stroke-width="2"/>` + pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--card)" stroke="var(--red)" stroke-width="2"><title>${p[2]} operating result: ${fmt(o, v(o, p[2]))}</title></circle>`).join('');
+  fin.innerHTML = `<svg role="img" aria-label="Operating revenue, expenditure and result">${s}</svg>`;
+}
+const roF = new ResizeObserver(drawFin); roF.observe(fin);
+
+const mapCache = {};
+const loadMap = n => mapCache[n] ??= get(`map/${n}.json`).catch(() => null);
+let posToken = 0;
+async function position() {
+  const c = st.sel, i = IND[c], y = st.y, el = $('pos'), token = ++posToken;
+  let h = `<h2>Position</h2><p class="sub">${esc(i.display_name)}, ${y}. Click any tile to map it.</p>`;
+  if (i.map_eligible !== 'yes') { el.innerHTML = h + '<p class="note">This indicator is not compared across countries.</p>'; return; }
+  const m = await loadMap(c); if (token !== posToken) return;
+  const cc = isM(c) && st.cur === 'USD' ? 'USD' : 'SDR';
+  const md = m && (isM(c) ? (m[cc.toLowerCase()] || {})[y] : m[y]);
+  if (!md) { el.innerHTML = h + `<p class="note">No cross-country values for this indicator in ${y}.</p>`; return; }
+  const ent = Object.entries(md).sort((a, b) => b[1] - a[1]), n = ent.length, rk = (P.ranks[c] || {})[y];
+  const vs = ent.map(e => e[1]).sort((a, b) => a - b), q = [.2, .4, .6, .8].map(p => vs[Math.floor(p * (n - 1))]), cls = x => 'var(--q' + (1 + q.filter(t => x > t).length) + ')';
+  const peers = ent.filter(e => PEERS.has(e[0]));
+  h += rk ? `<div class="rank">#${rk.rank}<small>of ${rk.of} reporting countries</small></div><p class="note" style="margin-top:4px">#${rk.group_rank} of ${rk.group_of} in the UPU ${esc(groupLabel)} group</p>`
+    : `<p class="note">${esc(P.name)} did not report this indicator in ${y}. ${n} countries did.</p>`;
+  h += `<svg class="map" viewBox="${MAP.viewBox.join(' ')}" role="img" aria-label="World map of ${esc(i.display_name)}, ${y}">` + Object.entries(MAP.paths).map(([id, d]) => `<path d="${d}" fill="${md[id] != null ? cls(md[id]) : 'var(--nodata)'}"${id === ISO3 ? ' class="me"' : ''}><title>${esc(NAME[id] || '')}${md[id] != null ? ': ' + esc(fmt(c, md[id], cc)) : ''}</title></path>`).join('') + '</svg>';
+  h += `<div class="legend"><span>Smaller</span>${[1, 2, 3, 4, 5].map(k => `<i style="background:var(--q${k});margin:0"></i>`).join('')}<span>Larger</span><span><i style="background:var(--nodata)"></i>Not reported</span></div>`;
+  const pr = peers.findIndex(e => e[0] === ISO3), top = peers.slice(0, 8); if (pr >= 8) top.push(peers[pr]);
+  const mx = peers[0] ? Math.max(peers[0][1], 1e-9) : 1;
+  if (top.length) h += `<p class="note" style="color:var(--ink);font-weight:600;margin-top:14px">UPU ${esc(groupLabel)} group</p><div class="peers">` + top.map(([id, x]) => `<div class="peer${id === ISO3 ? ' me' : ''}"><span>${esc(NAME[id] || id)}</span><div><div class="b" style="width:${Math.max(1, x / mx * 100)}%"></div></div><span>${fmt(c, x, cc)}</span></div>`).join('') + '</div>';
+  if (isM(c)) h += '<p class="note">' + (st.cur === 'LCU' ? 'Comparisons are shown in SDR, because local currencies cannot be compared across countries. Switch to USD to compare in dollars.' : 'Comparisons are in ' + cc + '. The order of countries is the same in SDR and USD.') + '</p>';
+  el.innerHTML = h;
+  const me = el.querySelector('path.me'); if (me) me.parentNode.appendChild(me);
+}
+
+const MIX = [['6.1', 'Letter post', '--c-net'], ['6.2', 'Parcels and logistics', '--c-vol'], ['6.3', 'Postal financial services', '--c-acc'], ['6.4', 'Other products', '--c-rev']];
+function mix() {
+  const y = st.y, rev = '5.1', ry = v(rev, y); let sum = 0;
+  let t = '<thead><tr><th>Line of business</th><th class="n">Share</th><th class="n">Change</th><th class="n hide-s">Amount</th><th class="hide-s"></th></tr></thead><tbody>';
+  t += MIX.map(([c, l, col]) => { const x = v(c, y), ch = change(c, y); if (x != null) sum += x; return `<tr><td><span class="dot" style="background:var(${col})"></span>${l}</td><td class="n">${x != null ? x.toFixed(1) + '%' : '—'}</td><td class="n ${x != null && ch ? ch.k : ''}">${x != null && ch ? ch.t : ''}</td><td class="n hide-s">${x != null && ry != null ? fmt(rev, ry * x / 100) : '—'}</td><td class="hide-s">${x != null && ry != null ? '<span class="tag">derived</span>' : ''}</td></tr>`; }).join('') + '</tbody>';
+  $('mixt').innerHTML = t;
+  $('mixn').textContent = ry != null ? `Operating revenue ${y}: ${fmt(rev, ry)}. Reported shares sum to ${sum.toFixed(1)}%.` : `No operating revenue reported in ${CUR[st.cur]} for ${y}.`;
+  $('mixc').innerHTML = SPAN.map(yy => `<div class="col${yy === y ? ' sel' : ''}" title="${yy}">${MIX.map(([c, l, col]) => { const x = v(c, yy); return x != null ? `<div style="height:${x}%;background:var(${col})" title="${yy} ${l}: ${x.toFixed(1)}%"></div>` : ''; }).join('')}</div>`).join('');
+  $('mixy').innerHTML = SPAN.map(yy => `<span>'${String(yy).slice(2)}</span>`).join('');
+  $('mixl').innerHTML = MIX.map(([, l, col]) => `<span><i style="background:var(${col})"></i>${l}</span>`).join('');
+}
+
+const PRODS = { all: ['All products'], letter: ['Letter post', '9.3', '9.4'], parcels: ['Parcels', '10.5', '10.6'], express: ['Express', '10.2', '10.3'] };
+const flowOf = (p, y) => { const ks = p === 'all' ? ['letter', 'parcels', 'express'] : [p]; let ex = 0, im = 0; for (const k of ks) { const a = v(PRODS[k][1], y), b = v(PRODS[k][2], y); if (a == null || b == null) return null; ex += a; im += b; } return { ex, im, net: ex - im }; };
+const flow = $('flow');
+function drawFlow() {
+  const W = flow.clientWidth, H = flow.clientHeight, pl = W < 520 ? 42 : 52, pb = 22, pt = 8, data = SPAN.map(y => [y, flowOf(st.prod, y)]);
+  if (!data.some(d => d[1])) { flow.innerHTML = '<p class="note">Not all flows reported in these years.</p>'; return; }
+  const vals = data.flatMap(([, f]) => f ? [f.ex, -f.im] : [0]), t = axis(Math.min(0, ...vals), Math.max(0, ...vals)), lo = t[0], hi = t[t.length - 1], Y = x => pt + (1 - (x - lo) / (hi - lo)) * (H - pt - pb), bw = (W - pl) / SPAN.length;
+  let s = t.map(x => `<line x1="${pl}" x2="${W}" y1="${Y(x)}" y2="${Y(x)}" stroke="var(--line)"/><text x="${pl - 6}" y="${Y(x) + 4}" text-anchor="end" font-size="11" fill="var(--mute)">${x === 0 ? '0' : (x > 0 ? '+' : '−') + tick(Math.abs(x))}</text>`).join('');
+  const pts = [];
+  data.forEach(([y, f], i) => {
+    const x0 = pl + i * bw + bw * .2, w = bw * .6;
+    if (f) { s += `<rect x="${x0}" y="${Y(f.ex)}" width="${w}" height="${Y(0) - Y(f.ex)}" fill="var(--c-net)"><title>${y} exports ${comp(f.ex)}</title></rect><rect x="${x0}" y="${Y(0)}" width="${w}" height="${Y(-f.im) - Y(0)}" fill="var(--c-rev)"><title>${y} imports ${comp(f.im)}</title></rect>`; pts.push([x0 + w / 2, Y(f.net)]); }
+    s += `<text x="${x0 + w / 2}" y="${H - 5}" text-anchor="middle" font-size="11" fill="${y === st.y ? 'var(--ink)' : 'var(--mute)'}" font-weight="${y === st.y ? 600 : 400}">'${String(y).slice(2)}</text>`;
+  });
+  s += `<line x1="${pl}" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ink)"/><path d="${pts.map((p, i) => (i ? 'L' : 'M') + p).join('')}" fill="none" stroke="var(--ink)" stroke-width="1.6"/>` + pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--card)" stroke="var(--ink)" stroke-width="1.6"/>`).join('');
+  flow.innerHTML = `<svg role="img" aria-label="International exports and imports">${s}</svg>`;
+}
+const roW = new ResizeObserver(drawFlow); roW.observe(flow);
+function flows() {
+  const y = st.y, f = flowOf(st.prod, y), p = flowOf(st.prod, y - 1), sg = x => (x > 0 ? '+' : x < 0 ? '−' : '') + comp(Math.abs(x));
+  $('prods').innerHTML = '<label>Product</label>' + Object.entries(PRODS).map(([k, [l]]) => `<button data-p="${k}" class="${k === st.prod ? 'on' : ''}" aria-pressed="${k === st.prod}">${l}</button>`).join('');
+  $('flowk').innerHTML = f ? `<div><span>Exports ${y}</span><strong>${comp(f.ex)}</strong></div><div><span>Imports ${y}</span><strong>${comp(f.im)}</strong></div><div><span>Net balance ${y}</span><strong class="${f.net >= 0 ? 'up' : 'dn'}">${sg(f.net)}</strong>${p ? `<span>${f.net >= 0 ? 'net exporter' : 'net importer'} · ${sg(f.net - p.net)} vs ${y - 1}</span>` : ''}</div>` : `<div><span>${y}</span><strong>—</strong><span>Not all flows reported</span></div>`;
+  $('flowt').innerHTML = `<thead><tr><th>${y}</th><th class="n">Exports</th><th class="n">Imports</th><th class="n">Net</th></tr></thead><tbody>` + Object.keys(PRODS).map(k => { const g = flowOf(k, y); return `<tr${k === st.prod ? ' style="font-weight:600"' : ''}><td>${PRODS[k][0]}</td><td class="n">${g ? comp(g.ex) : '—'}</td><td class="n">${g ? comp(g.im) : '—'}</td><td class="n ${g ? (g.net >= 0 ? 'up' : 'dn') : ''}">${g ? sg(g.net) : '—'}</td></tr>`; }).join('') + '</tbody>';
+  drawFlow();
+}
+
+function ledger() {
+  const y = st.y, q = $('q').value.toLowerCase();
+  const rows = [...INDS].sort((a, b) => a.sort_order - b.sort_order).filter(i => !q || i.display_name.toLowerCase().includes(q) || i.source_scope.toLowerCase().includes(q) || i.number.startsWith(q));
+  $('ledn').textContent = `Every indicator in the workbook for ${P.name}, ${y}, with the previous reported value and the workbook's notes.`;
+  $('led').innerHTML = `<thead><tr><th>No.</th><th>Indicator</th><th class="n">${y}</th><th class="n hide-s">Previous</th><th class="n">Change</th><th class="hide-s">Section</th></tr></thead><tbody>` + rows.map(i => {
+    const c = i.number, x = v(c, y), p = prev(c, y), ch = x != null ? change(c, y) : null, fl = statusOf(c, y), r = (P.remarks[c] || {})[y];
+    return `<tr><td>${esc(c)}</td><td>${esc(i.display_name)}${r ? `<br><span class="flag">${esc(r)}</span>` : ''}</td><td class="n">${x != null ? fmt(c, x) : `<span class="flag">${fl === 'NA' ? 'not applicable' : fl === 'ND' ? 'no data' : '—'}</span>`}</td><td class="n hide-s">${p ? fmt(c, p.v) + ' <span class="flag">' + p.y + '</span>' : '—'}</td><td class="n ${ch ? ch.k : ''}">${ch && ch.vs ? ch.t : ''}</td><td class="hide-s flag">${esc(i.source_scope.toLowerCase())}</td></tr>`;
+  }).join('') + '</tbody>';
+}
+
+const IDX = [['Letter post', '--c-net', ['9.2'], ['9.2', '9.3', '9.4']], ['Parcels', '--c-vol', ['10.4'], ['10.4', '10.5', '10.6']], ['Express', '--c-rev', ['10.1'], ['10.1', '10.2', '10.3']]];
+const ist = { scope: 'dom', log: true, start: null };
+const idxVal = (p, y) => { const ks = ist.scope === 'dom' ? p[2] : p[3]; let s = 0; for (const k of ks) { const x = v(k, y); if (x == null) return null; s += x; } return s; };
+const idxFirst = () => { let f = 9999; for (const p of IDX) for (let y = FIRST; y <= LAST; y++) if (idxVal(p, y) != null) { f = Math.min(f, y); break; } return f; };
+const idxEl = $('idx');
+function idxData() {
+  const end = st.y, start = ist.start;
+  return IDX.map(p => {
+    let b = null; for (let y = start; y <= end; y++) { const x = idxVal(p, y); if (x != null && x > 0) { b = { y, v: x }; break; } }
+    const pts = []; if (b) for (let y = b.y; y <= end; y++) { const x = idxVal(p, y); pts.push([y, x == null ? null : x / b.v * 100]); }
+    return { p, b, pts };
+  });
+}
+function drawIdx() {
+  if (ist.start == null) return;
+  const W = idxEl.clientWidth, H = idxEl.clientHeight, pr = 12, pb = 24, pt = 10, end = st.y, start = ist.start, data = idxData();
+  const vals = data.flatMap(d => d.pts.map(q => q[1]).filter(x => x != null && x > 0)).concat([100]);
+  let lo = Math.min(...vals), hi = Math.max(...vals), ticks, Y;
+  if (ist.log) {
+    lo = Math.max(lo, 0.5); const L = Math.log10;
+    ticks = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000].filter(x => x >= lo / 1.5 && x <= hi * 1.5);
+    const a = L(Math.min(lo, ticks[0])), b = L(Math.max(hi, ticks[ticks.length - 1])); Y = x => pt + (1 - (L(Math.max(x, 0.5)) - a) / (b - a || 1)) * (H - pt - pb);
+  } else { ticks = axis(Math.min(0, lo), hi, 5); const a = ticks[0], b = ticks[ticks.length - 1]; Y = x => pt + (1 - (x - a) / (b - a)) * (H - pt - pb); }
+  const pl = Math.max(W < 520 ? 36 : 46, 10 + 6.6 * Math.max(...ticks.map(x => x.toLocaleString('en-US').length)));
+  const n = Math.max(1, end - start), X = y => pl + (y - start) / n * (W - pl - pr);
+  let s = ticks.map(x => `<line x1="${pl}" x2="${W - pr}" y1="${Y(x)}" y2="${Y(x)}" stroke="${x === 100 ? 'var(--ink)' : 'var(--line)'}" ${x === 100 ? 'stroke-dasharray="4 3"' : ''}/><text x="${pl - 6}" y="${Y(x) + 4}" text-anchor="end" font-size="11" fill="var(--mute)">${x.toLocaleString('en-US')}</text>`).join('');
+  const every = Math.ceil((end - start + 1) / (W < 520 ? 6 : 13));
+  for (let y = start; y <= end; y++) if ((y - start) % every === 0 || y === end) s += `<text x="${X(y)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--mute)">${W < 520 ? "'" + String(y).slice(2) : y}</text>`;
+  for (const d of data) {
+    let path = '', pen = false;
+    d.pts.forEach(([y, x]) => { if (x == null || x <= 0) { pen = false; return; } path += (pen ? 'L' : 'M') + X(y).toFixed(1) + ',' + Y(x).toFixed(1); pen = true; });
+    s += `<path d="${path}" fill="none" stroke="var(${d.p[1]})" stroke-width="2.2" stroke-linejoin="round"/>` + d.pts.filter(q => q[1] != null && q[1] > 0).map(([y, x]) => `<circle cx="${X(y)}" cy="${Y(x)}" r="${end - start > 15 ? 2 : 3}" fill="var(${d.p[1]})"><title>${d.p[0]} ${y}: ${x.toFixed(1)} (raw ${comp(idxVal(d.p, y))})</title></circle>`).join('');
+  }
+  idxEl.innerHTML = `<svg role="img" aria-label="Indexed volume trend, start year = 100">${s}</svg>`;
+}
+const roI = new ResizeObserver(drawIdx); roI.observe(idxEl);
+function idx() {
+  const f = idxFirst(), r = $('idxr');
+  if (f === 9999) { $('idxsub').textContent = `No letter-post, parcel or express volumes reported for ${P.name}.`; r.disabled = true; idxEl.innerHTML = ''; $('idxl').innerHTML = ''; return; }
+  const maxStart = Math.max(f, st.y - 1);
+  r.min = f; r.max = maxStart;
+  if (ist.start == null || ist.start < f) ist.start = f;
+  if (ist.start > maxStart) ist.start = maxStart;
+  r.value = ist.start; $('idxy').textContent = ist.start;
+  $('idxsub').textContent = `Designated operator · ${ist.scope === 'dom' ? 'domestic items' : 'domestic plus international dispatch and receipt'}, ${ist.start} = 100, to ${st.y}. Data for ${P.name} starts in ${f}.`;
+  $('idxscope').innerHTML = '<label>Scope</label>' + [['dom', 'Domestic'], ['all', 'All flows']].map(([k, l]) => `<button data-is="${k}" class="${k === ist.scope ? 'on' : ''}" aria-pressed="${k === ist.scope}">${l}</button>`).join('');
+  $('idxscale').innerHTML = '<label>Scale</label>' + [['lin', 'Linear'], ['log', 'Log']].map(([k, l]) => `<button data-il="${k}" class="${(k === 'log') === ist.log ? 'on' : ''}" aria-pressed="${(k === 'log') === ist.log}">${l}</button>`).join('');
+  const data = idxData();
+  $('idxl').innerHTML = data.map(d => { const last = [...d.pts].reverse().find(q => q[1] != null); return `<span><i style="background:var(${d.p[1]});height:3px"></i>${d.p[0]} ${last ? `<b>${last[1].toFixed(0)}</b> in ${last[0]}` : 'not reported'}${d.b && d.b.y !== ist.start ? ` (base ${d.b.y})` : ''}</span>`; }).join('');
+  drawIdx();
+}
+$('idxr').addEventListener('input', e => { ist.start = +e.target.value; idx(); });
+
+function all() { header(); controls(); tiles(); idx(); drawFin(); position(); mix(); flows(); ledger(); }
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.y) { st.y = +b.dataset.y; history.replaceState(null, '', '#y' + st.y); all(); }
+  else if (b.dataset.s) { st.sec = b.dataset.s; controls(); tiles(); }
+  else if (b.dataset.c) { st.sel = b.dataset.c; tiles(); position(); document.querySelector('.tile[data-c="' + CSS.escape(st.sel) + '"]')?.focus({ preventScroll: true }); }
+  else if (b.dataset.cur) { st.cur = b.dataset.cur; store.set('pip-currency', st.cur); all(); }
+  else if (b.dataset.is) { ist.scope = b.dataset.is; idx(); }
+  else if (b.dataset.il) { ist.log = b.dataset.il === 'log'; idx(); }
+  else if (b.dataset.p) { st.prod = b.dataset.p; flows(); }
+});
+$('q').addEventListener('input', ledger);
+all();

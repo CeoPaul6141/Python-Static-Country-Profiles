@@ -4,11 +4,13 @@ Source for [postalsector.com](https://postalsector.com): postal statistics for e
 
 - `data/`: the workbook and the indicator register (v20)
 - `pipeline/`: Python that turns them into static JSON in `dist/data/`
-- `site/`: the static front end (milestone 2)
+- `site/`: the static front end: templates, CSS, JS, self-hosted fonts and vendored flags and map outlines
 - `docs/BRIEF.md`: the full project brief; `docs/reference/`: the agreed mockup
 
 ```bash
 pip install -r requirements.txt
 pytest -q pipeline/tests        # includes pinned Morocco values
-python -m pipeline.build        # writes dist/ and dist/build-report.json
+python -m pipeline.build        # writes dist/ (data + pages) and dist/build-report.json
+python -m http.server -d dist 8000   # preview at http://localhost:8000/countries/morocco/
+npm ci && npx playwright test   # front-end smoke tests (needs the build)
 ```
