@@ -64,3 +64,15 @@ test('indicators and about pages render', async ({ page }) => {
   await expect(page.locator('nav a[aria-disabled]')).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test('404 page, sitemap and robots', async ({ page, request }) => {
+  const errors = watchErrors(page);
+  await page.goto('404.html');
+  await expect(page.locator('h1')).toHaveText('Page not found');
+  const sm = await (await request.get('sitemap.xml')).text();
+  expect(sm).toContain('https://postalsector.com/countries/morocco/');
+  expect((sm.match(/<url>/g) || []).length).toBe(219);
+  expect(await (await request.get('robots.txt')).text()).toContain('Sitemap: https://postalsector.com/sitemap.xml');
+  expect(await (await request.get('CNAME')).text()).toBe('postalsector.com\n');
+  expect(errors).toEqual([]);
+});
