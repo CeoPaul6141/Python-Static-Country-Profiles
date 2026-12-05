@@ -58,7 +58,8 @@ def test_volume_index(mar):
 
 def test_operator_regulator_links(mar):
     assert mar["operator"] == {"name": "Poste Maroc", "url": "https://www.poste.ma"}
-    assert mar["regulator"] == {"name": "ANRT", "url": "https://www.anrt.ma"}
+    # Workbook dated 05.12.26 lists the ministry as Morocco's postal regulator (was ANRT in 02.12.26).
+    assert mar["regulator"] == {"name": "Ministère de l'Industrie et du Commerce", "url": "https://www.mcinet.gov.ma"}
 
 
 def test_country_file_size(dist):
