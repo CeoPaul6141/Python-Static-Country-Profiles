@@ -48,7 +48,8 @@ def key_figures(vals: dict) -> dict:
 
 
 def safe_url(u) -> str | None:
-    return u.strip() if isinstance(u, str) and u.strip().startswith("https://") else None
+    """Only web links: http(s) URLs pass, anything else (javascript:, mailto:, text) is dropped."""
+    return u.strip() if isinstance(u, str) and u.strip().startswith(("https://", "http://")) and " " not in u.strip() else None
 
 
 def build_model():

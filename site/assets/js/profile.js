@@ -76,7 +76,7 @@ const kpis = INDS.filter(i => secOf(i) && secOf(i) !== 'context').sort((a, b) =>
 function header() {
   const y = st.y;
   const ext = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2H2v8h8V7.5M7 2h3v3M10 2 5.5 6.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
-  const safe = u => /^https:\/\//.test(u || '') ? u : null;
+  const safe = u => /^https?:\/\/\S+$/.test(u || '') ? u : null;
   const chips = [['Designated operator', P.operator?.name, safe(P.operator?.url)], ['Regulator', P.regulator?.name, safe(P.regulator?.url)], ['Income group', P.income_group], ['Development stage', P.development_stage], ['Currency', P.currency]].filter(c => c[1]);
   $('chips').innerHTML = chips.map(([k, x, u]) => u ? `<a class="chip" href="${esc(u)}" target="_blank" rel="noopener" title="Open website">${esc(k)} <b>${esc(x)}</b>${ext}</a>` : `<span class="chip">${esc(k)} <b>${esc(x)}</b></span>`).join('');
   const reported = INDS.filter(i => P.series[i.number] && v(i.number, y) != null).length;
