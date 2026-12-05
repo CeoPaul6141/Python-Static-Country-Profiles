@@ -11,7 +11,9 @@ const [P, INDS, META, DIR, MAP] = await Promise.all([
 ]);
 
 const LAST = META.years[1], FIRST = META.years[0];
-const YEARS = Array.from({ length: 10 }, (_, i) => LAST - i), SPAN = [...YEARS].reverse(), S0 = SPAN[0];
+const YEARS = Array.from({ length: LAST - FIRST + 1 }, (_, i) => LAST - i), SPAN = [...YEARS].reverse(), S0 = SPAN[0];
+// Thin out x-axis year labels so they never overlap.
+const showYr = (y, w) => { const every = Math.ceil(SPAN.length / Math.max(4, Math.floor(w / 46))), sel = st.y; if (y === sel) return true; return (LAST - y) % every === 0 && Math.abs(y - sel) >= Math.ceil(every / 2); };
 const IND = Object.fromEntries(INDS.map(i => [i.number, i]));
 const NAME = Object.fromEntries(DIR.map(c => [c.iso3, c.name]));
 const PEERS = new Set(DIR.filter(c => c.upu_group && c.upu_group === P.upu_group).map(c => c.iso3));
@@ -34,7 +36,7 @@ const S = c => { const s = P.series[c]; if (!s) return {}; return isM(c) ? (s[KE
 const v = (c, y) => S(c)[y];
 const latest = (c, y) => { const s = S(c); for (let k = y; k >= FIRST; k--) if (s[k] != null) return { y: k, v: s[k] }; return null; };
 const prev = (c, y) => latest(c, y - 1);
-const SECS = { volumes: ['Mail volumes', '--c-vol'], network: ['Network', '--c-net'], delivery: ['Access and delivery', '--c-acc'], staff: ['Staff', '--c-staff'], revenue: ['Revenue', '--c-rev'], 'whole-market': ['Whole postal market', '--c-mkt'] };
+const SECS = { 'whole-market': ['Whole postal market', '--c-mkt'], revenue: ['Revenue', '--c-rev'], network: ['Network', '--c-net'], delivery: ['Access and delivery', '--c-acc'], volumes: ['Mail volumes', '--c-vol'], staff: ['Staff', '--c-staff'] };
 const secOf = i => i.country_key !== 'yes' ? null : (i.country_section || 'delivery');
 const comp = x => { const a = Math.abs(x); return a >= 1e9 ? (x / 1e9).toFixed(2) + 'bn' : a >= 1e6 ? (x / 1e6).toFixed(2) + 'm' : a >= 1e5 ? (x / 1e3).toFixed(1) + 'k' : Number.isInteger(x) || a >= 100 ? Math.round(x).toLocaleString('en-US') : x.toFixed(2); };
 const pct = c => IND[c].display_format.startsWith('percent');
@@ -63,7 +65,7 @@ function change(c, y) {
 function spark(c, y, col) {
   const pts = SPAN.map(k => [k, v(c, k)]), vals = pts.map(p => p[1]).filter(x => x != null);
   if (vals.length < 2) return '<svg class="spark" aria-hidden="true"></svg>';
-  const lo = Math.min(...vals), hi = Math.max(...vals), X = k => (k - S0) / 9 * 92 + 2, Y = x => hi === lo ? 17 : 30 - (x - lo) / (hi - lo) * 26;
+  const lo = Math.min(...vals), hi = Math.max(...vals), X = k => (k - S0) / (LAST - S0 || 1) * 92 + 2, Y = x => hi === lo ? 17 : 30 - (x - lo) / (hi - lo) * 26;
   let d = '', pen = false;
   pts.forEach(([k, x]) => { if (x == null) { pen = false; return; } d += (pen ? 'L' : 'M') + X(k).toFixed(1) + ',' + Y(x).toFixed(1); pen = true; });
   const cur = latest(c, y), dot = cur && cur.y >= S0 ? `<circle cx="${X(cur.y)}" cy="${Y(cur.v)}" r="3" fill="var(${col})" stroke="var(--card)" stroke-width="1.5"/>` : '';
@@ -84,7 +86,7 @@ function header() {
 }
 
 function controls() {
-  $('years').innerHTML = '<label>Year</label>' + YEARS.map(y => `<button data-y="${y}" class="${y === st.y ? 'on' : ''}" aria-pressed="${y === st.y}">${y}</button>`).join('');
+  $('years').innerHTML = '<label for="ysel">Year</label><select id="ysel" class="ysel">' + YEARS.map(y => `<option value="${y}"${y === st.y ? ' selected' : ''}>${y}</option>`).join('') + '</select>';
   $('curs').innerHTML = '<label>Currency</label>' + Object.entries(CUR).map(([k, l]) => `<button data-cur="${k}" class="${k === st.cur ? 'on' : ''}" aria-pressed="${k === st.cur}" title="${k === 'LCU' ? 'Local currency' : k === 'SDR' ? 'Special Drawing Rights, as reported' : 'US dollars'}">${esc(l)}</button>`).join('');
   $('secs').innerHTML = '<label>Section</label>' + [['all', 'All']].concat(Object.entries(SECS).map(([k, x]) => [k, x[0]])).map(([k, l]) => `<button data-s="${k}" class="${k === st.sec ? 'on' : ''}" aria-pressed="${k === st.sec}">${l}</button>`).join('');
 }
@@ -127,7 +129,7 @@ function drawFin() {
   SPAN.forEach((y, i) => {
     const g = bw * .18, w = (bw - g * 2) / 2;
     [[r, '--c-net', 0], [e, '--q2', 1]].forEach(([c, col, j]) => { const x = v(c, y); if (x != null) s += `<rect x="${X(i) + g + j * w}" y="${Y(Math.max(x, 0))}" width="${w - 1}" height="${Math.abs(Y(x) - Y(0))}" fill="var(${col})" opacity="${y === st.y ? 1 : .75}"><title>${y} ${esc(IND[c].display_name)}: ${fmt(c, x)}</title></rect>`; });
-    s += `<text x="${X(i) + bw / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="${y === st.y ? 'var(--ink)' : 'var(--mute)'}" font-weight="${y === st.y ? 600 : 400}">${W < 520 ? "'" + String(y).slice(2) : y}</text>`;
+    if (showYr(y, W - pl)) s += `<text x="${X(i) + bw / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="${y === st.y ? 'var(--ink)' : 'var(--mute)'}" font-weight="${y === st.y ? 600 : 400}">${W < 520 ? "'" + String(y).slice(2) : y}</text>`;
   });
   const pts = SPAN.map((y, i) => v(o, y) != null ? [X(i) + bw / 2, Y(v(o, y)), y] : null).filter(Boolean);
   if (pts.length) s += `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ',' + p[1]).join('')}" fill="none" stroke="var(--red)" stroke-width="2"/>` + pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--card)" stroke="var(--red)" stroke-width="2"><title>${p[2]} operating result: ${fmt(o, v(o, p[2]))}</title></circle>`).join('');
@@ -169,33 +171,49 @@ function mix() {
   $('mixt').innerHTML = t;
   $('mixn').textContent = ry != null ? `Operating revenue ${y}: ${fmt(rev, ry)}. Reported shares sum to ${sum.toFixed(1)}%.` : `No operating revenue reported in ${CUR[st.cur]} for ${y}.`;
   $('mixc').innerHTML = SPAN.map(yy => `<div class="col${yy === y ? ' sel' : ''}" title="${yy}">${MIX.map(([c, l, col]) => { const x = v(c, yy); return x != null ? `<div style="height:${x}%;background:var(${col})" title="${yy} ${l}: ${x.toFixed(1)}%"></div>` : ''; }).join('')}</div>`).join('');
-  $('mixy').innerHTML = SPAN.map(yy => `<span>'${String(yy).slice(2)}</span>`).join('');
+  const mw = $('mixc').clientWidth || 300;
+  $('mixy').innerHTML = SPAN.map(yy => `<span>${showYr(yy, mw) ? "'" + String(yy).slice(2) : ''}</span>`).join('');
   $('mixl').innerHTML = MIX.map(([, l, col]) => `<span><i style="background:var(${col})"></i>${l}</span>`).join('');
 }
 
 const PRODS = { all: ['All products'], letter: ['Letter post', '9.3', '9.4'], parcels: ['Parcels', '10.5', '10.6'], express: ['Express', '10.2', '10.3'] };
-const flowOf = (p, y) => { const ks = p === 'all' ? ['letter', 'parcels', 'express'] : [p]; let ex = 0, im = 0; for (const k of ks) { const a = v(PRODS[k][1], y), b = v(PRODS[k][2], y); if (a == null || b == null) return null; ex += a; im += b; } return { ex, im, net: ex - im }; };
+// Sum whatever is reported. Net only where the same products are reported both ways.
+const flowOf = (p, y) => {
+  const ks = p === 'all' ? ['letter', 'parcels', 'express'] : [p];
+  let ex = null, im = null; const exK = [], imK = [];
+  for (const k of ks) { const a = v(PRODS[k][1], y), b = v(PRODS[k][2], y); if (a != null) { ex = (ex || 0) + a; exK.push(k); } if (b != null) { im = (im || 0) + b; imK.push(k); } }
+  if (ex == null && im == null) return null;
+  const same = exK.length === imK.length && exK.every((k, i) => k === imK[i]);
+  return { ex, im, net: ex != null && im != null && same ? ex - im : null, exK, imK, full: exK.length === ks.length && imK.length === ks.length };
+};
+const prodList = ks => ks.map(k => PRODS[k][0].toLowerCase()).join(', ');
 const flow = $('flow');
 function drawFlow() {
   const W = flow.clientWidth, H = flow.clientHeight, pl = W < 520 ? 42 : 52, pb = 22, pt = 8, data = SPAN.map(y => [y, flowOf(st.prod, y)]);
-  if (!data.some(d => d[1])) { flow.innerHTML = '<p class="note">Not all flows reported in these years.</p>'; return; }
-  const vals = data.flatMap(([, f]) => f ? [f.ex, -f.im] : [0]), t = axis(Math.min(0, ...vals), Math.max(0, ...vals)), lo = t[0], hi = t[t.length - 1], Y = x => pt + (1 - (x - lo) / (hi - lo)) * (H - pt - pb), bw = (W - pl) / SPAN.length;
+  if (!data.some(d => d[1])) { flow.innerHTML = '<p class="note">No international flows reported in these years.</p>'; return; }
+  const vals = data.flatMap(([, f]) => f ? [f.ex || 0, -(f.im || 0)] : [0]), t = axis(Math.min(0, ...vals), Math.max(0, ...vals)), lo = t[0], hi = t[t.length - 1], Y = x => pt + (1 - (x - lo) / (hi - lo)) * (H - pt - pb), bw = (W - pl) / SPAN.length;
   let s = t.map(x => `<line x1="${pl}" x2="${W}" y1="${Y(x)}" y2="${Y(x)}" stroke="var(--line)"/><text x="${pl - 6}" y="${Y(x) + 4}" text-anchor="end" font-size="11" fill="var(--mute)">${x === 0 ? '0' : (x > 0 ? '+' : '−') + tick(Math.abs(x))}</text>`).join('');
   const pts = [];
   data.forEach(([y, f], i) => {
     const x0 = pl + i * bw + bw * .2, w = bw * .6;
-    if (f) { s += `<rect x="${x0}" y="${Y(f.ex)}" width="${w}" height="${Y(0) - Y(f.ex)}" fill="var(--c-net)"><title>${y} exports ${comp(f.ex)}</title></rect><rect x="${x0}" y="${Y(0)}" width="${w}" height="${Y(-f.im) - Y(0)}" fill="var(--c-rev)"><title>${y} imports ${comp(f.im)}</title></rect>`; pts.push([x0 + w / 2, Y(f.net)]); }
-    s += `<text x="${x0 + w / 2}" y="${H - 5}" text-anchor="middle" font-size="11" fill="${y === st.y ? 'var(--ink)' : 'var(--mute)'}" font-weight="${y === st.y ? 600 : 400}">'${String(y).slice(2)}</text>`;
+    if (f) {
+      if (f.ex != null) s += `<rect x="${x0}" y="${Y(f.ex)}" width="${w}" height="${Y(0) - Y(f.ex)}" fill="var(--c-net)"><title>${y} exports ${comp(f.ex)} (${prodList(f.exK)})</title></rect>`;
+      if (f.im != null) s += `<rect x="${x0}" y="${Y(0)}" width="${w}" height="${Y(-f.im) - Y(0)}" fill="var(--c-rev)"><title>${y} imports ${comp(f.im)} (${prodList(f.imK)})</title></rect>`;
+      if (f.net != null) pts.push([x0 + w / 2, Y(f.net)]); else if (pts.length) pts.push(null);
+    }
+    if (showYr(y, W - pl)) s += `<text x="${x0 + w / 2}" y="${H - 5}" text-anchor="middle" font-size="11" fill="${y === st.y ? 'var(--ink)' : 'var(--mute)'}" font-weight="${y === st.y ? 600 : 400}">'${String(y).slice(2)}</text>`;
   });
-  s += `<line x1="${pl}" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ink)"/><path d="${pts.map((p, i) => (i ? 'L' : 'M') + p).join('')}" fill="none" stroke="var(--ink)" stroke-width="1.6"/>` + pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--card)" stroke="var(--ink)" stroke-width="1.6"/>`).join('');
+  s += `<line x1="${pl}" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ink)"/><path d="${pts.map((p, i) => p ? ((i && pts[i - 1]) ? 'L' : 'M') + p : '').join('')}" fill="none" stroke="var(--ink)" stroke-width="1.6"/>` + pts.filter(Boolean).map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="var(--card)" stroke="var(--ink)" stroke-width="1.6"/>`).join('');
   flow.innerHTML = `<svg role="img" aria-label="International exports and imports">${s}</svg>`;
 }
 const roW = new ResizeObserver(drawFlow); roW.observe(flow);
 function flows() {
   const y = st.y, f = flowOf(st.prod, y), p = flowOf(st.prod, y - 1), sg = x => (x > 0 ? '+' : x < 0 ? '−' : '') + comp(Math.abs(x));
   $('prods').innerHTML = '<label>Product</label>' + Object.entries(PRODS).map(([k, [l]]) => `<button data-p="${k}" class="${k === st.prod ? 'on' : ''}" aria-pressed="${k === st.prod}">${l}</button>`).join('');
-  $('flowk').innerHTML = f ? `<div><span>Exports ${y}</span><strong>${comp(f.ex)}</strong></div><div><span>Imports ${y}</span><strong>${comp(f.im)}</strong></div><div><span>Net balance ${y}</span><strong class="${f.net >= 0 ? 'up' : 'dn'}">${sg(f.net)}</strong>${p ? `<span>${f.net >= 0 ? 'net exporter' : 'net importer'} · ${sg(f.net - p.net)} vs ${y - 1}</span>` : ''}</div>` : `<div><span>${y}</span><strong>—</strong><span>Not all flows reported</span></div>`;
-  $('flowt').innerHTML = `<thead><tr><th>${y}</th><th class="n">Exports</th><th class="n">Imports</th><th class="n">Net</th></tr></thead><tbody>` + Object.keys(PRODS).map(k => { const g = flowOf(k, y); return `<tr${k === st.prod ? ' style="font-weight:600"' : ''}><td>${PRODS[k][0]}</td><td class="n">${g ? comp(g.ex) : '—'}</td><td class="n">${g ? comp(g.im) : '—'}</td><td class="n ${g ? (g.net >= 0 ? 'up' : 'dn') : ''}">${g ? sg(g.net) : '—'}</td></tr>`; }).join('') + '</tbody>';
+  const cell = (x, ks) => x == null ? '—' : comp(x);
+  const partial = f && !f.full ? `<p class="note" style="grid-column:1/-1;margin:0">Shows only the flows reported for ${y}: exports ${f.exK.length ? prodList(f.exK) : 'none'}; imports ${f.imK.length ? prodList(f.imK) : 'none'}.${f.net == null ? ' No net balance, because the two sides cover different products.' : ''}</p>` : '';
+  $('flowk').innerHTML = f ? `<div><span>Exports ${y}</span><strong>${cell(f.ex)}</strong></div><div><span>Imports ${y}</span><strong>${cell(f.im)}</strong></div><div><span>Net balance ${y}</span>${f.net != null ? `<strong class="${f.net >= 0 ? 'up' : 'dn'}">${sg(f.net)}</strong>${p && p.net != null ? `<span>${f.net >= 0 ? 'net exporter' : 'net importer'} · ${sg(f.net - p.net)} vs ${y - 1}</span>` : ''}` : '<strong>—</strong>'}</div>${partial}` : `<div><span>${y}</span><strong>—</strong><span>No international flows reported</span></div>`;
+  $('flowt').innerHTML = `<thead><tr><th>${y}</th><th class="n">Exports</th><th class="n">Imports</th><th class="n">Net</th></tr></thead><tbody>` + Object.keys(PRODS).map(k => { const g = flowOf(k, y); return `<tr${k === st.prod ? ' style="font-weight:600"' : ''}><td>${PRODS[k][0]}${k === 'all' && g && !g.full ? ' <span class="flag">reported only</span>' : ''}</td><td class="n">${g ? cell(g.ex) : '—'}</td><td class="n">${g ? cell(g.im) : '—'}</td><td class="n ${g && g.net != null ? (g.net >= 0 ? 'up' : 'dn') : ''}">${g && g.net != null ? sg(g.net) : '—'}</td></tr>`; }).join('') + '</tbody>';
   drawFlow();
 }
 
@@ -265,10 +283,12 @@ function idx() {
 }
 $('idxr').addEventListener('input', e => { ist.start = +e.target.value; idx(); });
 
+function setYear(y) { st.y = y; history.replaceState(null, '', '#y' + st.y); all(); }
+document.addEventListener('change', e => { if (e.target.id === 'ysel') setYear(+e.target.value); });
 function all() { header(); controls(); tiles(); idx(); drawFin(); position(); mix(); flows(); ledger(); }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.y) { st.y = +b.dataset.y; history.replaceState(null, '', '#y' + st.y); all(); }
+  if (b.dataset.y) { setYear(+b.dataset.y); }
   else if (b.dataset.s) { st.sec = b.dataset.s; controls(); tiles(); }
   else if (b.dataset.c) { st.sel = b.dataset.c; tiles(); position(); document.querySelector('.tile[data-c="' + CSS.escape(st.sel) + '"]')?.focus({ preventScroll: true }); }
   else if (b.dataset.cur) { st.cur = b.dataset.cur; store.set('pip-currency', st.cur); all(); }

@@ -150,3 +150,5 @@ details ul{margin:8px 0 0;padding-left:18px}
 [hidden]{display:none!important}
 .maplayout .panel+.panel{margin-top:0}
 .inds td .flag{display:block;margin-left:0}
+.ysel{font:inherit;font-size:15px;font-weight:600;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);min-height:36px}
+.kpis p.note{padding:10px 16px;border-top:1px solid var(--line)}

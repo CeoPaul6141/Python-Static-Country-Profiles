@@ -23,7 +23,6 @@
   <p class="kick" id="kick">{{kicker}}</p>
   <h1 id="name">{{flagimg}}<span>{{name}}</span></h1>
   <div class="chips" id="chips"></div>
-  <div class="ctx" id="ctx"><p class="loading">Loading figures…</p></div>
 </section>
 
 <div class="bar">
@@ -68,7 +67,7 @@
 
 <section class="panel" style="margin-top:16px">
   <h2>International flows</h2>
-  <p class="sub">Items dispatched abroad (exports) and received from abroad (imports). Net balance is shown only where both flows are reported.</p>
+  <p class="sub">Items dispatched abroad (exports) and received from abroad (imports). With All products, the flows that are reported are added up, even when some are missing. Net balance is shown only where exports and imports cover the same products.</p>
   <div class="seg" id="prods"><label>Product</label></div>
   <div class="kpis" id="flowk"></div>
   <div class="mix" style="margin-top:0">
@@ -84,10 +83,15 @@
   <div class="ledger"><table id="led"></table></div>
 </section>
 
+<section class="panel" style="margin-top:16px">
+  <h2>Country context</h2>
+  <div class="ctx" id="ctx"><p class="loading">Loading figures…</p></div>
+</section>
+
 <details class="panel">
   <summary>How to read this page</summary>
   <ul>
-    <li>Change compares the selected year with the previous year that has a value. Percentages change in percentage points. A year chip turns amber when the value is older than the selected year.</li>
+    <li>Change compares the selected year with the previous year that has a value. Percentages change in percentage points. A year label turns amber when the value is older than the selected year.</li>
     <li>Green and red show only the direction of change, not whether it is good or bad.</li>
     <li>Financial amounts are reported in SDR. Local currency = SDR × that year's exchange rate (indicator 1.5). USD = SDR × the USA's indicator 1.5 for that year; where the USA did not report, the median of the other US-dollar administrations is used.</li>
     <li>Rank is by size among countries that reported the indicator that year (largest is #1). Ranks, the map and peer comparisons follow the currency switch in SDR or USD (the order is the same in both); with local currency selected they show SDR. Peers are the countries in the same UPU group.</li>
