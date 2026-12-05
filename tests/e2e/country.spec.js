@@ -28,7 +28,7 @@ test('Morocco profile matches the agreed mockup values', async ({ page }) => {
   await expect(page.locator('#pos .peer.me')).toContainText('USD 644.30m');
 
   // Year switch updates tiles and the URL.
-  await page.click('button[data-y="2022"]');
+  await page.selectOption('#ysel', '2022');
   await expect(page.locator('.tile[data-c="9.2"] .val')).toHaveText('100.02m');
   expect(page.url()).toContain('#y2022');
 
@@ -74,4 +74,23 @@ test('volume trend starts in 2015 and shows growth in percent', async ({ page })
   await expect(page.locator('#idxy')).toHaveText('2015');
   await expect(page.locator('#idxl')).toContainText('Letter post −53% in 2024');
   await expect(page.locator('#idx svg text', { hasText: /^0%$/ })).toHaveCount(1);
+});
+
+test('sections, years, context bar and partial flows', async ({ page }) => {
+  await page.goto('countries/morocco/');
+  const heads = await page.locator('#tiles .sech h3').allTextContents();
+  expect(heads).toEqual(['Whole postal market', 'Revenue', 'Network', 'Access and delivery', 'Mail volumes', 'Staff']);
+  await expect(page.locator('#ysel option')).toHaveCount(26);
+  await expect(page.locator('#ysel option').last()).toHaveText('1999');
+  // Context bar now sits below the indicator ledger.
+  const ctxY = await page.locator('#ctx').boundingBox(), ledY = await page.locator('#led').boundingBox();
+  expect(ctxY.y).toBeGreaterThan(ledY.y);
+  await page.selectOption('#ysel', '2005');
+  await expect(page).toHaveURL(/#y2005$/);
+});
+
+test('home totals are in USD', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('.htile', { hasText: 'Operating revenue' })).toContainText('USD');
+  await expect(page.locator('.htile', { hasText: 'Operating revenue' })).toContainText('derived');
 });

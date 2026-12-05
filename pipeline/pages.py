@@ -168,8 +168,12 @@ def home(directory: list[dict], meta: dict, inds: list[dict], agg: dict) -> str:
         d = world.get(n, {}).get(last)
         if not d:
             continue
-        tiles.append(f'<div class="htile"><span>{e(label)}, {last}</span><strong>{e(fmt(ind[n], d["value"]))}</strong>'
-                     f'<span>Total of {d["n"]} reporting countries</span></div>')
+        val, note = d["value"], ""
+        if ind[n]["unit"] == "SDR":
+            # Paul asked for USD on the home page: SDR x the workbook's USD rate for that year (derived).
+            val, note = val * meta["usd_per_sdr"][last]["rate"], " · converted from SDR (derived)"
+        tiles.append(f'<div class="htile"><span>{e(label)}, {last}</span><strong>{e(fmt(ind[n], val, "USD"))}</strong>'
+                     f'<span>Total of {d["n"]} reporting countries{note}</span></div>')
     return f"""<section class="hero"><h1>Postal Intelligence Portal</h1>
 <p class="sub">Postal statistics for {meta['countries']} countries and territories, {meta['years'][0]}–{meta['years'][1]}: letter post, parcels, express, post office networks, staff and finances. Every figure comes from the UPU Postal Statistics workbook.</p>
 <div class="cta"><a href="{{{{root}}}}countries/">Browse countries</a><a class="alt" href="{{{{root}}}}map/">Open the world map</a><a class="alt" href="{{{{root}}}}countries/morocco/">Example: Morocco</a></div></section>
