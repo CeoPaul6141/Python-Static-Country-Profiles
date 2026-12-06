@@ -1,5 +1,5 @@
-// World map: any map-eligible indicator, any year, ranked table. Financial values in SDR or USD.
-import { $, get, esc, fmt, root, store, cmpCurrency, flagSrc } from './common.js';
+// World map: any map-eligible indicator, any year, ranked table. Financial values in SDR, USD or EUR.
+import { $, get, esc, fmt, root, store, cmpCurrency, flagSrc, CMP } from './common.js';
 
 const [DIR, INDS, META, MAP] = await Promise.all([get('countries.json'), get('indicators.json'), get('meta.json'), get('map-paths.json')]);
 const IND = Object.fromEntries(INDS.map(i => [i.number, i]));
@@ -8,7 +8,7 @@ const eligible = INDS.filter(i => i.map_eligible === 'yes').sort((a, b) => a.sor
 const groups = [...new Set(DIR.map(c => c.upu_group).filter(Boolean))].sort();
 const isM = n => IND[n].unit === 'SDR';
 const params = new URLSearchParams(location.hash.slice(1));
-const st = { n: IND[params.get('i')]?.map_eligible === 'yes' ? params.get('i') : '9.2', y: +params.get('y') || null, cur: cmpCurrency(), grp: '' };
+const st = { n: IND[params.get('i')]?.map_eligible === 'yes' ? params.get('i') : '5.1', y: +params.get('y') || null, cur: cmpCurrency('USD'), grp: '' };
 const cache = {};
 const load = n => cache[n] ??= get(`map/${n}.json`);
 const title = s => s.charAt(0) + s.slice(1).toLowerCase();
@@ -19,12 +19,12 @@ function selects(years) {
   $('yr').innerHTML = years.map(y => `<option${y === st.y ? ' selected' : ''}>${y}</option>`).join('');
   $('grp').innerHTML = '<option value="">All countries</option>' + groups.map(g => `<option value="${esc(g)}"${g === st.grp ? ' selected' : ''}>${esc(g.replace('Developing countries - ', 'UPU: '))}</option>`).join('');
   $('cur').hidden = !isM(st.n);
-  $('cur').innerHTML = '<label>Currency</label>' + ['SDR', 'USD'].map(k => `<button data-cur="${k}" class="${k === st.cur ? 'on' : ''}" aria-pressed="${k === st.cur}">${k}</button>`).join('');
+  $('cur').innerHTML = '<label>Currency</label>' + CMP.map(k => `<button data-cur="${k}" class="${k === st.cur ? 'on' : ''}" aria-pressed="${k === st.cur}">${k}</button>`).join('');
 }
 
 async function render() {
   const m = await load(st.n), ind = IND[st.n];
-  const base = isM(st.n) ? m[st.cur === 'USD' ? 'usd' : 'sdr'] : m;
+  const base = isM(st.n) ? m[{ SDR: 'sdr', USD: 'usd', EUR: 'eur' }[st.cur]] : m;
   const years = Object.keys(base).map(Number).sort((a, b) => b - a);
   if (!st.y || !base[st.y]) st.y = years[0];
   selects(years);
@@ -34,7 +34,7 @@ async function render() {
   const vs = ent.map(e => e[1]).sort((a, b) => a - b), n = vs.length;
   const q = [.2, .4, .6, .8].map(p => vs[Math.floor(p * (n - 1))]), cls = x => 'var(--q' + (1 + q.filter(t => x > t).length) + ')';
   $('mtitle').textContent = `${ind.display_name}, ${st.y}`;
-  $('msub').textContent = `${n} countries reported this indicator in ${st.y}. Unit: ${isM(st.n) ? label + (st.cur === 'USD' ? ' (derived from SDR)' : '') : ind.unit}. Darker means larger.`;
+  $('msub').textContent = `${n} countries reported this indicator in ${st.y}. Unit: ${isM(st.n) ? label + (st.cur !== 'SDR' ? ' (derived from SDR)' : '') : ind.unit}. Darker means larger.`;
   $('map').innerHTML = Object.entries(MAP.paths).map(([id, d]) => `<path d="${d}" data-i="${id}" fill="${md[id] != null ? cls(md[id]) : 'var(--nodata)'}"/>`).join('');
   $('map').setAttribute('viewBox', MAP.viewBox.join(' '));
   $('map').setAttribute('aria-label', `World map of ${ind.display_name}, ${st.y}`);
@@ -42,13 +42,13 @@ async function render() {
   $('legend').innerHTML = n ? [1, 2, 3, 4, 5].map(k => `<span><i style="background:var(--q${k})"></i>${fmt(ind, edges[k - 1], label)} – ${fmt(ind, edges[k], label)}</span>`).join('') + '<span><i style="background:var(--nodata)"></i>Not reported</span>' : '';
   const rows = ent.map(([i, v], k) => [i, v, k + 1]).filter(([i]) => !st.grp || C[i].upu_group === st.grp);
   $('rank').innerHTML = `<thead><tr><th class="n">#</th><th>Country</th><th class="n">${esc(st.y)}</th></tr></thead><tbody>` + rows.map(([i, v, r]) => `<tr data-i="${i}"><td class="n">${r}</td><td><a class="cname" href="${root}countries/${esc(C[i].slug)}/">${C[i].has_flag ? `<img src="${flagSrc(C[i].iso2)}" alt="" width="20" height="15" loading="lazy">` : '<span class="noflag"></span>'}${esc(C[i].name)}</a></td><td class="n">${fmt(ind, v, label)}</td></tr>`).join('') + '</tbody>';
-  $('rnote').textContent = `Rank among all ${n} reporting countries${st.grp ? ', filtered to ' + st.grp.replace('Developing countries - ', '') : ''}. ${isM(st.n) ? 'The order is the same in SDR and USD.' : ''}`;
+  $('rnote').textContent = `Rank among all ${n} reporting countries${st.grp ? ', filtered to ' + st.grp.replace('Developing countries - ', '') : ''}. ${isM(st.n) ? 'The order is the same in SDR, USD and EUR.' + (st.cur === 'EUR' ? ' EUR values start in 2001, the first year most euro administrations report the same rate.' : '') : ''}`;
 }
 
 const tip = $('tip');
 $('map').addEventListener('mousemove', async e => {
   const p = e.target.closest('path'); if (!p) { tip.style.display = 'none'; return; }
-  const i = p.dataset.i, m = await load(st.n), base = isM(st.n) ? m[st.cur === 'USD' ? 'usd' : 'sdr'] : m, v = (base[st.y] || {})[i];
+  const i = p.dataset.i, m = await load(st.n), base = isM(st.n) ? m[{ SDR: 'sdr', USD: 'usd', EUR: 'eur' }[st.cur]] : m, v = (base[st.y] || {})[i];
   tip.innerHTML = `<b>${esc(C[i]?.name || i)}</b><br>${v != null ? fmt(IND[st.n], v, st.cur) : 'Not reported'}`;
   tip.style.display = 'block'; tip.style.left = Math.min(e.clientX + 14, innerWidth - 270) + 'px'; tip.style.top = e.clientY + 14 + 'px';
 });

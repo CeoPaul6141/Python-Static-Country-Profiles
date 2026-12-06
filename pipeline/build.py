@@ -33,7 +33,7 @@ def ykeys(d: dict) -> dict:
     return {str(y): (r(v) if isinstance(v, (int, float)) else v) for y, v in sorted(d.items())}
 
 
-KEY_FIGURES = ("1.2", "9.2", "10.4", "10.1", "4.1", "3.1", "5.1")
+KEY_FIGURES = ("1.2", "2.1", "9.2", "10.4", "10.1", "4.1", "3.1", "5.1")
 
 
 def key_figures(vals: dict) -> dict:
@@ -69,6 +69,8 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
     reg = {x["number"]: x for x in registry}
     fin = set(currency.financial_numbers(registry))
     usd = currency.usd_rates(tidy, wb.countries)
+    eur = currency.eur_rates(tidy, wb.countries)
+    eur_rate = {y: d["rate"] for y, d in eur.items()}
     dim = {str(c["iso3"]): c for c in wb.countries if c.get("iso3")}
     isos = sorted(i for i in tidy.values if i in dim)
     group_of = {i: tidy.group.get(i) for i in isos}
@@ -87,8 +89,11 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
             if num in fin:
                 # Comparisons follow the SDR/USD switch. One USD rate per year for every
                 # country, so the order of countries is identical in both currencies.
-                maps[num] = {"sdr": sdr_map, "usd": {str(y): {i: r(v * usd_rate[y]) for i, v in sorted(d.items())}
-                                                    for y, d in sorted(by_year.items()) if y in usd_rate}}
+                maps[num] = {"sdr": sdr_map,
+                             "usd": {str(y): {i: r(v * usd_rate[y]) for i, v in sorted(d.items())}
+                                     for y, d in sorted(by_year.items()) if y in usd_rate},
+                             "eur": {str(y): {i: r(v * eur_rate[y]) for i, v in sorted(d.items())}
+                                     for y, d in sorted(by_year.items()) if y in eur_rate}}
             else:
                 maps[num] = sdr_map
         if x["rank_eligible"] == "yes":
@@ -98,9 +103,10 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
                 for iso, info in rk.items():
                     ranks[iso][num][y] = info
                 order = sorted(d, key=lambda i: rk[i]["rank"])
-                if num in fin:   # [iso, sdr, rank, usd]
+                if num in fin:   # [iso, sdr, rank, usd, eur]
                     out[str(y)] = [[iso, r(d[iso]), rk[iso]["rank"],
-                                    r(d[iso] * usd_rate[y]) if y in usd_rate else None] for iso in order]
+                                    r(d[iso] * usd_rate[y]) if y in usd_rate else None,
+                                    r(d[iso] * eur_rate[y]) if y in eur_rate else None] for iso in order]
                 else:            # [iso, value, rank]
                     out[str(y)] = [[iso, r(d[iso]), rk[iso]["rank"]] for iso in order]
             rankings[num] = out
@@ -203,6 +209,7 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
         "countries": len(directory),
         "observations": sum(len(s) for i in isos for s in tidy.values[i].values()),
         "usd_per_sdr": {str(y): d for y, d in sorted(usd.items())},
+        "eur_per_sdr": {str(y): d for y, d in sorted(eur.items())},
         "built": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
     dump(data / "meta.json", meta)
