@@ -196,7 +196,9 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
     dump(data / "indicators.json", [{k: x[k] for k in (
         "number", "source_indicator_code", "display_name", "source_scope", "family", "scope", "unit",
         "display_format", "sort_order", "country_key", "country_section", "map_eligible", "rank_eligible",
-        "group_aggregation", "direction", "mail_class")} | {"coverage": coverage_by[x["number"]]} for x in registry])
+        "group_aggregation", "direction", "mail_class")}
+        | {"short": wb.short_names.get(x["source_indicator_code"]) or x["display_name"],
+           "coverage": coverage_by[x["number"]]} for x in registry])
     for num, d in maps.items():
         dump(data / "map" / f"{num}.json", d)
     for num, d in rankings.items():

@@ -36,8 +36,14 @@ const S = c => { const s = P.series[c]; if (!s) return {}; return isM(c) ? (s[KE
 const v = (c, y) => S(c)[y];
 const latest = (c, y) => { const s = S(c); for (let k = y; k >= FIRST; k--) if (s[k] != null) return { y: k, v: s[k] }; return null; };
 const prev = (c, y) => latest(c, y - 1);
-const SECS = { 'whole-market': ['Whole postal market', '--c-mkt'], revenue: ['Revenue', '--c-rev'], network: ['Network', '--c-net'], delivery: ['Access and delivery', '--c-acc'], volumes: ['Mail volumes', '--c-vol'], staff: ['Staff', '--c-staff'] };
-const secOf = i => i.country_key !== 'yes' ? null : (i.country_section || 'delivery');
+const SECS = { 'whole-market': ['Whole postal market', '--c-mkt'], 'national-post': ['National Post', '--red'], revenue: ['Revenue', '--c-rev'], network: ['Network', '--c-net'], delivery: ['Access and delivery', '--c-acc'], volumes: ['Mail volumes', '--c-vol'], staff: ['Staff', '--c-staff'] };
+// Key figures of the National Post get their own section, in this order (Paul, Dec 6).
+const NATIONAL = ['8.5', '3.1', '9.2', '10.4', '10.1'];
+// International dispatch/receipt cards are left out: the International flows section covers them.
+const FLOW_CODES = new Set(['9.3', '9.4', '10.2', '10.3', '10.5', '10.6']);
+const secOf = i => i.country_key !== 'yes' || FLOW_CODES.has(i.number) ? null : NATIONAL.includes(i.number) ? 'national-post' : (i.country_section || 'delivery');
+const cardName = i => i.short || i.display_name;
+const SPARK_YEARS = 10;
 const comp = x => { const a = Math.abs(x); return a >= 1e9 ? (x / 1e9).toFixed(2) + 'bn' : a >= 1e6 ? (x / 1e6).toFixed(2) + 'm' : a >= 1e5 ? (x / 1e3).toFixed(1) + 'k' : Number.isInteger(x) || a >= 100 ? Math.round(x).toLocaleString('en-US') : x.toFixed(2); };
 const pct = c => IND[c].display_format.startsWith('percent');
 function fmt(c, x, label) {
@@ -63,15 +69,18 @@ function change(c, y) {
   return { t, k: Math.abs(d) < 0.05 ? 'flat' : d > 0 ? 'up' : 'dn', vs: 'vs ' + p.y };
 }
 function spark(c, y, col) {
-  const pts = SPAN.map(k => [k, v(c, k)]), vals = pts.map(p => p[1]).filter(x => x != null);
+  // Ten years ending with the selected year, as on the agreed mockup.
+  const a = y - SPARK_YEARS + 1, ks = Array.from({ length: SPARK_YEARS }, (_, i) => a + i);
+  const pts = ks.map(k => [k, v(c, k)]), vals = pts.map(p => p[1]).filter(x => x != null);
   if (vals.length < 2) return '<svg class="spark" aria-hidden="true"></svg>';
-  const lo = Math.min(...vals), hi = Math.max(...vals), X = k => (k - S0) / (LAST - S0 || 1) * 92 + 2, Y = x => hi === lo ? 17 : 30 - (x - lo) / (hi - lo) * 26;
+  const lo = Math.min(...vals), hi = Math.max(...vals), X = k => (k - a) / (SPARK_YEARS - 1) * 92 + 2, Y = x => hi === lo ? 17 : 30 - (x - lo) / (hi - lo) * 26;
   let d = '', pen = false;
   pts.forEach(([k, x]) => { if (x == null) { pen = false; return; } d += (pen ? 'L' : 'M') + X(k).toFixed(1) + ',' + Y(x).toFixed(1); pen = true; });
-  const cur = latest(c, y), dot = cur && cur.y >= S0 ? `<circle cx="${X(cur.y)}" cy="${Y(cur.v)}" r="3" fill="var(${col})" stroke="var(--card)" stroke-width="1.5"/>` : '';
+  const cur = latest(c, y), dot = cur && cur.y >= a ? `<circle cx="${X(cur.y)}" cy="${Y(cur.v)}" r="3" fill="var(${col})" stroke="var(--card)" stroke-width="1.5"/>` : '';
   return `<svg class="spark" viewBox="0 0 96 34" aria-hidden="true"><path d="${d}" fill="none" stroke="var(${col})" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>${dot}</svg>`;
 }
-const kpis = INDS.filter(i => secOf(i) && secOf(i) !== 'context').sort((a, b) => a.sort_order - b.sort_order);
+const cardOrder = i => NATIONAL.includes(i.number) ? NATIONAL.indexOf(i.number) - 1000 : i.sort_order;
+const kpis = INDS.filter(i => secOf(i) && secOf(i) !== 'context').sort((a, b) => cardOrder(a) - cardOrder(b));
 
 function header() {
   const y = st.y;
@@ -88,7 +97,7 @@ function header() {
 function controls() {
   $('years').innerHTML = '<label for="ysel">Year</label><select id="ysel" class="ysel">' + YEARS.map(y => `<option value="${y}"${y === st.y ? ' selected' : ''}>${y}</option>`).join('') + '</select>';
   $('curs').innerHTML = '<label>Currency</label>' + Object.entries(CUR).map(([k, l]) => `<button data-cur="${k}" class="${k === st.cur ? 'on' : ''}" aria-pressed="${k === st.cur}" title="${k === 'LCU' ? 'Local currency' : k === 'SDR' ? 'Special Drawing Rights, as reported' : 'US dollars'}">${esc(l)}</button>`).join('');
-  $('secs').innerHTML = '<label>Section</label>' + [['all', 'All']].concat(Object.entries(SECS).map(([k, x]) => [k, x[0]])).map(([k, l]) => `<button data-s="${k}" class="${k === st.sec ? 'on' : ''}" aria-pressed="${k === st.sec}">${l}</button>`).join('');
+  $('secs').innerHTML = '<label>Section</label>' + [['all', 'All']].concat(Object.entries(SECS).filter(([k]) => kpis.some(i => secOf(i) === k)).map(([k, x]) => [k, x[0]])).map(([k, l]) => `<button data-s="${k}" class="${k === st.sec ? 'on' : ''}" aria-pressed="${k === st.sec}">${l}</button>`).join('');
 }
 
 function tiles() {
@@ -96,10 +105,11 @@ function tiles() {
   for (const [k, [t, col]] of Object.entries(SECS)) {
     if (st.sec !== 'all' && st.sec !== k) continue;
     const list = kpis.filter(i => secOf(i) === k);
+    if (!list.length) continue;   // e.g. Staff, once its only card moved to National Post
     h += `<section class="sec" style="--c:var(${col})"><div class="sech"><i></i><h3>${t}</h3><span>${k === 'whole-market' ? 'All licensed operators' : 'National Post'} · ${list.length} indicators</span></div><div class="grid">`;
     h += list.map(i => {
       const c = i.number, L = latest(c, y), ch = change(c, y), fl = statusOf(c, y);
-      return `<button class="tile${c === st.sel ? ' sel' : ''}" data-c="${esc(c)}" title="${esc(c)} ${esc(i.display_name)} (click for the full trend)" aria-label="${esc(i.display_name)}: ${L ? esc(fmt(c, L.v)) + ' in ' + L.y : 'no data'}"><span class="lbl">${esc(i.display_name)}</span><span class="yr${L && L.y !== y ? ' old' : ''}">${L ? L.y : 'n/a'}</span>
+      return `<button class="tile${c === st.sel ? ' sel' : ''}" data-c="${esc(c)}" title="${esc(c)} ${esc(i.display_name)} · click for the full trend" aria-label="${esc(i.display_name)}: ${L ? esc(fmt(c, L.v)) + ' in ' + L.y : 'no data'}"><span class="lbl">${esc(cardName(i))}</span><span class="yr${L && L.y !== y ? ' old' : ''}">${L ? L.y : 'n/a'}</span>
       <span><span class="val">${L ? fmt(c, L.v) : '—'}</span><br><span class="unit">${L ? esc(unitOf(c)) : fl === 'NA' ? 'Not applicable' : 'No data reported'}</span></span>
       <span class="foot"><span class="chg ${ch ? ch.k : 'flat'}">${ch ? ch.t : ''}<small>${ch ? ch.vs : ''}</small></span>${spark(c, y, col)}</span></button>`;
     }).join('');

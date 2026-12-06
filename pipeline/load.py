@@ -30,6 +30,7 @@ class Workbook:
     regulators: dict[str, dict]
     stacked_rows: int | None
     sheet_rows: dict[str, int] = field(default_factory=dict)
+    short_names: dict[str, str] = field(default_factory=dict)   # DIM_INDICATOR 'Display', keyed by indicator code
 
 
 def indicator_number(code: str) -> str:
@@ -103,5 +104,14 @@ def load_workbook(path: Path = config.SOURCE_FILE) -> Workbook:
 
     operators = facts_sheet("OPERATOR_FACTS")
     regulators = facts_sheet("REGULATOR_FACTS")
+    short_names: dict[str, str] = {}
+    if "DIM_INDICATOR" in wb.sheetnames:
+        hdr, rs = _rows(wb["DIM_INDICATOR"])
+        cols = [str(h).strip() if h else "" for h in hdr]
+        if "Indicator Code" in cols and "Display" in cols:
+            ci, di = cols.index("Indicator Code"), cols.index("Display")
+            for r in rs:
+                if r and len(r) > max(ci, di) and r[ci] and r[di]:
+                    short_names[str(r[ci]).strip()] = str(r[di]).strip()
     wb.close()
-    return Workbook(facts, countries, operators, regulators, stacked, sheet_rows)
+    return Workbook(facts, countries, operators, regulators, stacked, sheet_rows, short_names)
