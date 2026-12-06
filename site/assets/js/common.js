@@ -19,6 +19,9 @@ export const store = {
   get: k => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
 };
-// Comparisons use SDR or USD only; a stored local-currency choice falls back to SDR.
-export const cmpCurrency = () => store.get('pip-currency') === 'USD' ? 'USD' : 'SDR';
+// Global comparison pages use SDR, USD or EUR; a stored local-currency choice falls back to the default.
+export const CMP = ['SDR', 'USD', 'EUR'];
+export const cmpCurrency = (dflt = 'USD') => { const s = store.get('pip-currency'); return CMP.includes(s) ? s : dflt; };
+// USD and EUR are derived from SDR with the workbook's own rates (meta.usd_per_sdr / eur_per_sdr).
+export const rateFor = (meta, cur, y) => cur === 'SDR' ? 1 : (meta[cur === 'USD' ? 'usd_per_sdr' : 'eur_per_sdr'][y] || {}).rate ?? null;
 export const flagSrc = iso2 => iso2 ? `${root}assets/flags/${iso2.toLowerCase()}.svg` : '';

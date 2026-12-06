@@ -23,6 +23,11 @@ test('Morocco profile matches the agreed mockup values', async ({ page }) => {
   await page.click('button[data-cur="LCU"]');
   await expect(page.locator('.tile[data-c="5.1"] .val')).toHaveText('MAD 6.39bn');
   await page.click('.tile[data-c="5.1"]');
+  await expect(page.locator('#trend')).toBeVisible();
+  await expect(page.locator('#trendh')).toHaveText('Operating revenue');
+  await expect(page.locator('#trendfig circle').first()).toBeVisible();
+  await page.click('#trendx');
+  await expect(page.locator('#trend')).toBeHidden();
   await expect(page.locator('#pos .peer.me')).toContainText('SDR 484.44m');
   await page.click('button[data-cur="USD"]');
   await expect(page.locator('#pos .peer.me')).toContainText('USD 644.30m');
@@ -93,4 +98,14 @@ test('home totals are in USD', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('.htile', { hasText: 'Operating revenue' })).toContainText('USD');
   await expect(page.locator('.htile', { hasText: 'Operating revenue' })).toContainText('derived');
+});
+
+test('tiles show the full name on hover and the operator chip says National Post', async ({ page }) => {
+  await page.goto('countries/morocco/');
+  await expect(page.locator('.tile[data-c="9.2"]')).toHaveAttribute('title', /^9\.2 Number of letter-post items, domestic service/);
+  await expect(page.locator('a.chip', { hasText: 'National Post' })).toContainText('Poste Maroc');
+  await page.click('.tile[data-c="9.2"]');
+  await expect(page.locator('#trendt tbody tr')).toHaveCount(26);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#trend')).toBeHidden();
 });

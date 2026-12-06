@@ -44,7 +44,7 @@ test('map draws, ranks and follows the hash', async ({ page }) => {
   await expect(page.locator('#rank tr').nth(1)).toBeVisible();
   await expect(page.locator('#mtitle')).toContainText('letter');
   await page.selectOption('#ind', '5.1');
-  await expect(page.locator('#cur button')).toHaveCount(2);
+  await expect(page.locator('#cur button')).toHaveCount(3);
   await page.click('#cur button:has-text("USD")');
   await expect(page.locator('#rank')).toContainText('USD');
   expect(page.url()).toContain('i=5.1');
@@ -75,4 +75,25 @@ test('404 page, sitemap and robots', async ({ page, request }) => {
   expect(await (await request.get('robots.txt')).text()).toContain('Sitemap: https://postalsector.com/sitemap.xml');
   expect(await (await request.get('CNAME')).text()).toBe('postalsector.com\n');
   expect(errors).toEqual([]);
+});
+
+test('map defaults to operating revenue in USD; EUR available', async ({ page }) => {
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto('map/');
+  await expect(page.locator('#ind')).toHaveValue('5.1');
+  await expect(page.locator('#cur button.on')).toHaveText('USD');
+  await expect(page.locator('#rank')).toContainText('USD');
+  await page.click('#cur button:has-text("EUR")');
+  await expect(page.locator('#rank')).toContainText('EUR');
+  await expect(page.locator('.hero .sub')).toHaveText('Click a country to open its profile. Choose an indicator and a year to see global overview.');
+});
+
+test('countries: no grouping by default, operators column, EUR revenue', async ({ page }) => {
+  await page.addInitScript(() => localStorage.clear());
+  await page.goto('countries/');
+  await expect(page.locator('#grp button.on')).toHaveText('No grouping');
+  await expect(page.locator('#list tr.gh')).toHaveCount(0);
+  await expect(page.locator('#list button[data-sort="2.1"]')).toHaveText(/Operators/);
+  await page.click('#cur button:has-text("EUR")');
+  await expect(page.locator('#count')).toContainText('Revenue in EUR');
 });

@@ -58,7 +58,7 @@
 
 <section class="panel" style="margin-top:16px">
   <h2>Revenue by line of business</h2>
-  <p class="sub">Share of the designated operator's income by line, as reported. Amounts are derived: operating revenue × reported share, in the selected currency. Philately is excluded.</p>
+  <p class="sub">Share of the National Post's income by line, as reported. Amounts are derived: operating revenue × reported share, in the selected currency. Philately is excluded.</p>
   <div class="mix">
     <div><table id="mixt"></table><p class="note" id="mixn"></p></div>
     <div><div class="stack" id="mixc"></div><div class="yrs" id="mixy"></div><div class="legend" id="mixl"></div></div>
@@ -99,6 +99,13 @@
   </ul>
 </details>
 </main>
+<dialog id="trend" class="trend" aria-labelledby="trendh">
+  <div class="trendhead"><div><p class="kick" id="trendk"></p><h2 id="trendh"></h2></div><button id="trendx" class="x" aria-label="Close">×</button></div>
+  <div class="kpis" id="trendk2"></div>
+  <div class="fig" id="trendfig" style="min-height:300px"></div>
+  <p class="note">Every year in the workbook. Gaps are years with no value: nothing is filled in. Hover a point for its value.</p>
+  <div class="ledger" style="max-height:260px"><table id="trendt"></table></div>
+</dialog>
 {{footer}}
 <script type="module" src="{{root}}assets/js/profile.js"></script>
 </body>

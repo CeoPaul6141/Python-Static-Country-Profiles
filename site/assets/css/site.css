@@ -152,3 +152,9 @@ details ul{margin:8px 0 0;padding-left:18px}
 .inds td .flag{display:block;margin-left:0}
 .ysel{font:inherit;font-size:15px;font-weight:600;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card);color:var(--ink);min-height:36px}
 .kpis p.note{padding:10px 16px;border-top:1px solid var(--line)}
+.trend{width:min(920px,calc(100vw - 24px));max-height:calc(100vh - 32px);border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:20px 22px;overflow:auto}
+.trend::backdrop{background:rgba(10,20,40,.45)}
+.trendhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.trendhead h2{margin:2px 0 0}
+.trend .x{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;width:40px;height:40px;font-size:22px;line-height:1;flex:none;cursor:pointer}
+@media(max-width:600px){.trend{padding:16px}.trend .kpis{grid-template-columns:minmax(0,1fr)}.trend .kpis div+div{border-left:0;border-top:1px solid var(--line)}}

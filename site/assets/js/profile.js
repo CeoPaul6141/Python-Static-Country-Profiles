@@ -77,7 +77,7 @@ function header() {
   const y = st.y;
   const ext = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2H2v8h8V7.5M7 2h3v3M10 2 5.5 6.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
   const safe = u => /^https?:\/\/\S+$/.test(u || '') ? u : null;
-  const chips = [['Designated operator', P.operator?.name, safe(P.operator?.url)], ['Regulator', P.regulator?.name, safe(P.regulator?.url)], ['Income group', P.income_group], ['Development stage', P.development_stage], ['Currency', P.currency]].filter(c => c[1]);
+  const chips = [['National Post', P.operator?.name, safe(P.operator?.url)], ['Regulator', P.regulator?.name, safe(P.regulator?.url)], ['Income group', P.income_group], ['Development stage', P.development_stage], ['Currency', P.currency]].filter(c => c[1]);
   $('chips').innerHTML = chips.map(([k, x, u]) => u ? `<a class="chip" href="${esc(u)}" target="_blank" rel="noopener" title="Open website">${esc(k)} <b>${esc(x)}</b>${ext}</a>` : `<span class="chip">${esc(k)} <b>${esc(x)}</b></span>`).join('');
   const reported = INDS.filter(i => P.series[i.number] && v(i.number, y) != null).length;
   const cx = [['1.2', 'Population', ''], ['1.1', 'Area', 'km²'], ['1.5', 'Exchange rate', (P.currency ? esc(P.currency) + ' ' : '') + 'per SDR']].map(([k, l, u]) => { const L = latest(k, y); return `<div><span>${l}</span><strong>${L ? fmt(k, L.v) : '—'}</strong> <small>${u}${L && L.y !== y ? ' · ' + L.y : ''}</small></div>`; });
@@ -96,10 +96,10 @@ function tiles() {
   for (const [k, [t, col]] of Object.entries(SECS)) {
     if (st.sec !== 'all' && st.sec !== k) continue;
     const list = kpis.filter(i => secOf(i) === k);
-    h += `<section class="sec" style="--c:var(${col})"><div class="sech"><i></i><h3>${t}</h3><span>${k === 'whole-market' ? 'All licensed operators' : 'Designated operator'} · ${list.length} indicators</span></div><div class="grid">`;
+    h += `<section class="sec" style="--c:var(${col})"><div class="sech"><i></i><h3>${t}</h3><span>${k === 'whole-market' ? 'All licensed operators' : 'National Post'} · ${list.length} indicators</span></div><div class="grid">`;
     h += list.map(i => {
       const c = i.number, L = latest(c, y), ch = change(c, y), fl = statusOf(c, y);
-      return `<button class="tile${c === st.sel ? ' sel' : ''}" data-c="${esc(c)}" aria-label="${esc(i.display_name)}: ${L ? esc(fmt(c, L.v)) + ' in ' + L.y : 'no data'}"><span class="lbl">${esc(i.display_name)}</span><span class="yr${L && L.y !== y ? ' old' : ''}">${L ? L.y : 'n/a'}</span>
+      return `<button class="tile${c === st.sel ? ' sel' : ''}" data-c="${esc(c)}" title="${esc(c)} ${esc(i.display_name)} (click for the full trend)" aria-label="${esc(i.display_name)}: ${L ? esc(fmt(c, L.v)) + ' in ' + L.y : 'no data'}"><span class="lbl">${esc(i.display_name)}</span><span class="yr${L && L.y !== y ? ' old' : ''}">${L ? L.y : 'n/a'}</span>
       <span><span class="val">${L ? fmt(c, L.v) : '—'}</span><br><span class="unit">${L ? esc(unitOf(c)) : fl === 'NA' ? 'Not applicable' : 'No data reported'}</span></span>
       <span class="foot"><span class="chg ${ch ? ch.k : 'flat'}">${ch ? ch.t : ''}<small>${ch ? ch.vs : ''}</small></span>${spark(c, y, col)}</span></button>`;
     }).join('');
@@ -119,7 +119,7 @@ const tick = x => x === 0 ? '0' : comp(x).replace(/\.00(?=[a-z])/, '');
 const fin = $('fin');
 function drawFin() {
   $('finh').textContent = `Financial results, ${S0}–${LAST}`;
-  $('finsub').textContent = `Designated operator · operating revenue and expenditure in ${CUR[st.cur]}, with operating result. ${st.cur === 'SDR' ? 'SDR as reported.' : st.cur === 'LCU' ? 'Converted from SDR with the workbook exchange rate for each year (indicator 1.5).' : 'Converted from SDR with the US dollar rate per SDR in the workbook for each year.'} Gaps are unreported years.`;
+  $('finsub').textContent = `National Post · operating revenue and expenditure in ${CUR[st.cur]}, with operating result. ${st.cur === 'SDR' ? 'SDR as reported.' : st.cur === 'LCU' ? 'Converted from SDR with the workbook exchange rate for each year (indicator 1.5).' : 'Converted from SDR with the US dollar rate per SDR in the workbook for each year.'} Gaps are unreported years.`;
   const W = fin.clientWidth, H = fin.clientHeight, pl = W < 520 ? 42 : 56, pb = 24, pt = 10, r = '5.1', e = '5.2', o = '5.3';
   const vals = SPAN.flatMap(y => [v(r, y), v(e, y), v(o, y)]).filter(x => x != null);
   if (!vals.length) { fin.innerHTML = '<p class="note">No financial results reported for these years.</p>'; return; }
@@ -142,7 +142,7 @@ const loadMap = n => mapCache[n] ??= get(`map/${n}.json`).catch(() => null);
 let posToken = 0;
 async function position() {
   const c = st.sel, i = IND[c], y = st.y, el = $('pos'), token = ++posToken;
-  let h = `<h2>Position</h2><p class="sub">${esc(i.display_name)}, ${y}. Click any tile to map it.</p>`;
+  let h = `<h2>Position</h2><p class="sub">${esc(i.display_name)}, ${y}. Click any tile to see its full trend and compare it here.</p>`;
   if (i.map_eligible !== 'yes') { el.innerHTML = h + '<p class="note">This indicator is not compared across countries.</p>'; return; }
   const m = await loadMap(c); if (token !== posToken) return;
   const cc = isM(c) && st.cur === 'USD' ? 'USD' : 'SDR';
@@ -274,7 +274,7 @@ function idx() {
   if (ist.start < f) ist.start = f;
   if (ist.start > maxStart) ist.start = maxStart;
   r.value = ist.start; $('idxy').textContent = ist.start;
-  $('idxsub').textContent = `Designated operator · ${ist.scope === 'dom' ? 'domestic items' : 'domestic plus international dispatch and receipt'}, % change from ${ist.start} to ${st.y}. Data for ${P.name} starts in ${f}.`;
+  $('idxsub').textContent = `National Post · ${ist.scope === 'dom' ? 'domestic items' : 'domestic plus international dispatch and receipt'}, % change from ${ist.start} to ${st.y}. Data for ${P.name} starts in ${f}.`;
   $('idxscope').innerHTML = '<label>Scope</label>' + [['dom', 'Domestic'], ['all', 'All flows']].map(([k, l]) => `<button data-is="${k}" class="${k === ist.scope ? 'on' : ''}" aria-pressed="${k === ist.scope}">${l}</button>`).join('');
   $('idxscale').innerHTML = '<label>Scale</label>' + [['lin', 'Linear'], ['log', 'Log']].map(([k, l]) => `<button data-il="${k}" class="${(k === 'log') === ist.log ? 'on' : ''}" aria-pressed="${(k === 'log') === ist.log}">${l}</button>`).join('');
   const data = idxData();
@@ -290,11 +290,45 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.y) { setYear(+b.dataset.y); }
   else if (b.dataset.s) { st.sec = b.dataset.s; controls(); tiles(); }
-  else if (b.dataset.c) { st.sel = b.dataset.c; tiles(); position(); document.querySelector('.tile[data-c="' + CSS.escape(st.sel) + '"]')?.focus({ preventScroll: true }); }
+  else if (b.dataset.c) { st.sel = b.dataset.c; tiles(); position(); openTrend(st.sel); }
   else if (b.dataset.cur) { st.cur = b.dataset.cur; store.set('pip-currency', st.cur); all(); }
   else if (b.dataset.is) { ist.scope = b.dataset.is; idx(); }
   else if (b.dataset.il) { ist.log = b.dataset.il === 'log'; idx(); }
   else if (b.dataset.p) { st.prod = b.dataset.p; flows(); }
 });
 $('q').addEventListener('input', ledger);
+
+// Detailed trend of one indicator, every year in the workbook, in a dialog.
+const dlg = $('trend'), tfig = $('trendfig');
+let tc = null;
+function openTrend(c) {
+  tc = c; const i = IND[c], col = SECS[secOf(i)]?.[1] || '--c-net';
+  $('trendh').textContent = i.display_name;
+  $('trendk').textContent = `${c} · ${i.source_scope.toLowerCase()} · ${isM(c) ? CUR[st.cur] + (st.cur !== 'SDR' ? ' (derived from SDR)' : '') : i.unit}`;
+  const ys = SPAN.filter(y => v(c, y) != null), first = ys[0], last = ys[ys.length - 1];
+  const L = latest(c, st.y), ch = change(c, st.y);
+  const long = first != null && last > first ? (() => { const a = v(c, first), b = v(c, last); return a > 0 && i.unit !== '%' ? `${(b / a - 1) * 100 >= 0 ? '+' : '−'}${Math.abs((b / a - 1) * 100).toFixed(1)}%` : i.unit === '%' ? `${b - a >= 0 ? '+' : '−'}${Math.abs(b - a).toFixed(1)} pp` : '—'; })() : '—';
+  $('trendk2').innerHTML = `<div><span>${L ? L.y : st.y}</span><strong>${L ? fmt(c, L.v) : '—'}</strong></div><div><span>Change vs previous</span><strong class="${ch ? ch.k : ''}">${ch ? ch.t : '—'}</strong></div><div><span>${first != null ? first + '–' + last : 'Years reported'}</span><strong>${long}</strong><span>${ys.length} of ${SPAN.length} years reported</span></div>`;
+  $('trendt').innerHTML = '<thead><tr><th>Year</th><th class="n">Value</th><th class="n">Change</th></tr></thead><tbody>' + [...SPAN].reverse().map(y => { const x = v(c, y), fl = statusOf(c, y), cc = x != null ? change(c, y) : null, r = (P.remarks[c] || {})[y]; return `<tr${y === st.y ? ' style="font-weight:600"' : ''}><td>${y}</td><td class="n">${x != null ? fmt(c, x) : `<span class="flag">${fl === 'NA' ? 'not applicable' : fl === 'ND' ? 'no data' : '—'}</span>`}${r ? `<br><span class="flag">${esc(r)}</span>` : ''}</td><td class="n ${cc ? cc.k : ''}">${cc && cc.vs ? cc.t : ''}</td></tr>`; }).join('') + '</tbody>';
+  tfig.dataset.col = col;
+  if (!dlg.open) dlg.showModal();
+  drawTrend();
+}
+function drawTrend() {
+  if (!tc || !dlg.open) return;
+  const c = tc, col = tfig.dataset.col, W = tfig.clientWidth, H = tfig.clientHeight, pb = 24, pt = 12, pr = 20;
+  const pts = SPAN.map(y => [y, v(c, y)]), vals = pts.map(p => p[1]).filter(x => x != null);
+  if (!vals.length) { tfig.innerHTML = '<p class="note">No values reported for this indicator.</p>'; return; }
+  const t = axis(Math.min(0, ...vals), Math.max(...vals, 0) || 1), lo = t[0], hi = t[t.length - 1];
+  const pl = Math.max(44, 12 + 6.6 * Math.max(...t.map(x => tick(x).length)));
+  const X = y => pl + (y - S0) / (LAST - S0) * (W - pl - pr), Y = x => pt + (1 - (x - lo) / (hi - lo)) * (H - pt - pb);
+  let s = t.map(x => `<line x1="${pl}" x2="${W - pr}" y1="${Y(x)}" y2="${Y(x)}" stroke="var(--line)"/><text x="${pl - 6}" y="${Y(x) + 4}" text-anchor="end" font-size="11" fill="var(--mute)">${tick(x)}</text>`).join('');
+  for (const y of SPAN) if (showYr(y, W - pl)) s += `<text x="${X(y)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="${y === st.y ? 'var(--ink)' : 'var(--mute)'}" font-weight="${y === st.y ? 600 : 400}">${y}</text>`;
+  let d = '', pen = false; for (const [y, x] of pts) { if (x == null) { pen = false; continue; } d += (pen ? 'L' : 'M') + X(y).toFixed(1) + ',' + Y(x).toFixed(1); pen = true; }
+  s += `<path d="${d}" fill="none" stroke="var(${col})" stroke-width="2.4" stroke-linejoin="round"/>` + pts.filter(p => p[1] != null).map(([y, x]) => `<circle cx="${X(y)}" cy="${Y(x)}" r="${y === st.y ? 5 : 3}" fill="${y === st.y ? 'var(--card)' : `var(${col})`}" stroke="var(${col})" stroke-width="2"><title>${y}: ${fmt(c, x)}</title></circle>`).join('');
+  tfig.innerHTML = `<svg role="img" aria-label="${esc(IND[c].display_name)}, ${S0}–${LAST}">${s}</svg>`;
+}
+new ResizeObserver(drawTrend).observe(tfig);
+$('trendx').addEventListener('click', () => dlg.close());
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
 all();

@@ -84,7 +84,7 @@ def directory_content(directory: list[dict], meta: dict) -> str:
 <div class="tablewrap" id="list"><noscript><ul class="dir">{static}</ul></noscript></div>"""
 
 
-MAP_CONTENT = """<section class="hero"><h1>World map</h1><p class="sub">Choose an indicator and a year. Click a country to open its profile.</p></section>
+MAP_CONTENT = """<section class="hero"><h1>World map</h1><p class="sub">Click a country to open its profile. Choose an indicator and a year to see global overview.</p></section>
 <div class="toolbar">
   <label class="seg"><span class="sr">Indicator</span><select id="ind" aria-label="Indicator"></select></label>
   <label class="seg"><select id="yr" aria-label="Year"></select></label>
@@ -129,6 +129,7 @@ def about_content(meta: dict, inds: list[dict]) -> str:
     src = meta["source"]
     usd = meta["usd_per_sdr"]
     fallback = ", ".join(f"{y} ({d['rate']:g})" for y, d in sorted(usd.items()) if d["basis"] != "us") or "none"
+    eur_first = min(meta.get("eur_per_sdr", {}) or ["–"])
     return f"""<section class="hero prose"><h1>About the data</h1>
 <p class="sub">Every figure on this site comes from one workbook: <b>{e(src['label'])}</b>, dated {e(src['date'])}. Nothing is added from elsewhere.</p></section>
 <div class="prose">
@@ -140,16 +141,21 @@ def about_content(meta: dict, inds: list[dict]) -> str:
 <h2>Change and trends</h2>
 <p>Change compares a value with the previous year that has a value, which may be more than one year earlier: the page always says which year. Percentages change in percentage points. The volume trend chart shows the percentage change from each series' own value in the start year (2015 by default): a decline is negative and growth is positive. Green and red show the direction of change only, not whether it is good or bad.</p>
 <h2>Currencies</h2>
-<p>Financial values are reported in SDR (Special Drawing Rights). On country pages they can also be shown in local currency or US dollars:</p>
+<p><b>What is SDR?</b> The SDR (Special Drawing Right) is an international unit of account created by the International Monetary Fund. Its value is based on a basket of major currencies (the US dollar, euro, Chinese renminbi, Japanese yen and pound sterling). Postal operators report their finances to the UPU in SDR so that countries with different currencies can be compared.</p>
+<p>Financial values on this site are reported in SDR. They can also be shown in other currencies, always converted with rates from the workbook itself:</p>
 <ul><li><b>Local currency</b> = SDR × the country's exchange rate for the same year (indicator 1.5, national currency per SDR). With no rate that year, no local value is shown.</li>
-<li><b>US dollars</b> = SDR × the United States' indicator 1.5 for the same year (US dollars per SDR). Where the United States reported no rate, the median rate of the other US-dollar administrations is used: {e(fallback)}.</li></ul>
-<p>Ranks, maps and comparisons use SDR or US dollars, never local currencies. Because one US dollar rate applies to every country in a given year, the order of countries is the same in SDR and US dollars.</p>
+<li><b>US dollars</b> = SDR × the United States' indicator 1.5 for the same year (US dollars per SDR). Where the United States reported no rate, the median rate of the other US-dollar administrations is used: {e(fallback)}.</li>
+<li><b>Euros</b> (world map and countries pages) = SDR × the euro rate per SDR for the same year. That rate is the one reported in common by the euro administrations in the workbook (at least five of them reporting the same indicator 1.5). Euro values start in {e(str(eur_first))}; earlier years have no euro value, because most of these countries still reported in their former currencies.</li></ul>
+<p>Ranks, maps and comparisons use SDR, US dollars or euros, never local currencies. Because one rate applies to every country in a given year, the order of countries is the same in all three.</p>
 <h2>Derived values</h2>
-<p>Some values are calculated from reported ones and are labelled as derived: converted currency amounts; revenue by line of business (operating revenue × reported share); international exports, imports and net balance (only where every component is reported); and totals for groups of countries.</p>
+<p>Some values are calculated from reported ones and are labelled as derived: converted currency amounts; revenue by line of business (operating revenue × reported share); international exports, imports and net balance (summing the flows that are reported; net balance only where exports and imports cover the same products); and totals for groups of countries.</p>
 <h2>Ranks and totals</h2>
 <p>Ranks count only the countries that reported an indicator that year, largest first. Totals for regions, UPU groups and the world add up reporting countries only and say how many reported. They are not estimates for countries that did not report.</p>
 <h2>Groups</h2>
-<p>UPU groups come from the workbook's regional sheets. Regions, income groups and development stages come from its country table.</p>
+<ul><li><b>Region</b>: where a country is in the world, by continent and sub-region (for example "Africa (Northern Africa)" or "Europe (Western Europe)"). The countries page groups by the continent.</li>
+<li><b>Income group</b>: how rich a country is, by income per person, in four bands: high, upper middle, lower middle and low income.</li>
+<li><b>UPU group</b>: the grouping the UPU uses for its postal statistics. Industrialized countries form one group, and developing countries are split into five regions: Africa (not including Arab countries), Arab countries, Asia and Pacific, Europe and CIS, and Latin America and Caribbean. Country pages compare each country with the other members of its UPU group.</li></ul>
+<p>All three come from the workbook: UPU groups from its regional sheets, regions and income groups from its country table.</p>
 <h2>Maps and flags</h2>
 <p>Country outlines and flags are illustrations, not data. Small territories without an outline still appear in rankings.</p>
 </div>"""

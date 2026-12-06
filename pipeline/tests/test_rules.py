@@ -52,9 +52,11 @@ def test_financial_rankings_carry_sdr_and_usd(dist, mar):
     assert usd == sorted(usd, reverse=True)
 
 
-def test_financial_map_has_both_currencies(dist):
+def test_financial_map_has_all_comparison_currencies(dist):
     m = json.loads((dist / "data" / "map" / "5.1.json").read_text())
-    assert set(m) == {"sdr", "usd"}
+    assert set(m) == {"sdr", "usd", "eur"}
+    assert m["eur"]["2024"]["MAR"] == pytest.approx(m["sdr"]["2024"]["MAR"] * 1.23, rel=1e-6)
+    assert "2000" not in m["eur"] and "2001" in m["eur"]
     assert m["usd"]["2024"]["MAR"] == pytest.approx(m["sdr"]["2024"]["MAR"] * 1.33, rel=1e-6)
     plain = json.loads((dist / "data" / "map" / "9.2.json").read_text())
     assert plain["2024"]["MAR"] == 92191636
@@ -87,3 +89,13 @@ def test_map_has_no_date_line_streaks():
         for ring in p.split("M")[1:]:
             xs = [float(s.split(",")[0]) for s in ring.rstrip("Z").split("L")]
             assert all(abs(a - b) < 150 for a, b in zip(xs, xs[1:] + xs[:1])), iso
+
+
+def test_eur_rate_needs_agreement():
+    from types import SimpleNamespace
+    from pipeline.currency import eur_rates
+    cs = [{"iso3": f"E{i}", "currency": "EUR"} for i in range(7)]
+    vals = {f"E{i}": {"1.5": {2000: [1.4, 1.4, 1.4, 1.4, 1.401, 55.1, 18.8][i], 1999: [1.4, 1.4, 1.4, 2600.0, 55.1, 18.8, 9.0][i]}}
+            for i in range(7)}
+    r = eur_rates(SimpleNamespace(values=vals), cs)
+    assert r[2000]["rate"] == 1.4 and r[2000]["n"] == 5 and 1999 not in r
