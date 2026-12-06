@@ -1,7 +1,7 @@
 // World map: any map-eligible indicator, any year, ranked table. Financial values in SDR, USD or EUR.
-import { $, get, esc, fmt, root, store, cmpCurrency, flagSrc, CMP } from './common.js';
+import { $, get, esc, fmt, root, store, cmpCurrency, flagSrc, CMP, rateFor } from './common.js';
 
-const [DIR, INDS, META, MAP] = await Promise.all([get('countries.json'), get('indicators.json'), get('meta.json'), get('map-paths.json')]);
+const [DIR, INDS, META, MAP, AGG] = await Promise.all([get('countries.json'), get('indicators.json'), get('meta.json'), get('map-paths.json'), get('aggregates.json')]);
 const IND = Object.fromEntries(INDS.map(i => [i.number, i]));
 const C = Object.fromEntries(DIR.map(c => [c.iso3, c]));
 const eligible = INDS.filter(i => i.map_eligible === 'yes').sort((a, b) => a.sort_order - b.sort_order);
@@ -38,11 +38,28 @@ async function render() {
   $('map').innerHTML = Object.entries(MAP.paths).map(([id, d]) => `<path d="${d}" data-i="${id}" fill="${md[id] != null ? cls(md[id]) : 'var(--nodata)'}"/>`).join('');
   $('map').setAttribute('viewBox', MAP.viewBox.join(' '));
   $('map').setAttribute('aria-label', `World map of ${ind.display_name}, ${st.y}`);
+  total(ind, label);
   const edges = [vs[0], ...q, vs[n - 1]];
   $('legend').innerHTML = n ? [1, 2, 3, 4, 5].map(k => `<span><i style="background:var(--q${k})"></i>${fmt(ind, edges[k - 1], label)} – ${fmt(ind, edges[k], label)}</span>`).join('') + '<span><i style="background:var(--nodata)"></i>Not reported</span>' : '';
   const rows = ent.map(([i, v], k) => [i, v, k + 1]).filter(([i]) => !st.grp || C[i].upu_group === st.grp);
   $('rank').innerHTML = `<thead><tr><th class="n">#</th><th>Country</th><th class="n">${esc(st.y)}</th></tr></thead><tbody>` + rows.map(([i, v, r]) => `<tr data-i="${i}"><td class="n">${r}</td><td><a class="cname" href="${root}countries/${esc(C[i].slug)}/">${C[i].has_flag ? `<img src="${flagSrc(C[i].iso2)}" alt="" width="20" height="15" loading="lazy">` : '<span class="noflag"></span>'}${esc(C[i].name)}</a></td><td class="n">${fmt(ind, v, label)}</td></tr>`).join('') + '</tbody>';
   $('rnote').textContent = `Rank among all ${n} reporting countries${st.grp ? ', filtered to ' + st.grp.replace('Developing countries - ', '') : ''}. ${isM(st.n) ? 'The order is the same in SDR, USD and EUR.' + (st.cur === 'EUR' ? ' EUR values start in 2001, the first year most euro administrations report the same rate.' : '') : ''}`;
+}
+
+// Grand total for the selected indicator, year and currency: the pipeline's world aggregate
+// (sum or weighted average of reporting countries, as the registry says), and the UPU group's
+// when the ranking is filtered. Money is converted with the same rate as the map.
+function total(ind, label) {
+  const y = String(st.y), rate = isM(st.n) ? rateFor(META, st.cur, y) : 1;
+  const cell = (name, a) => {
+    if (!a || rate == null) return '';
+    const how = ind.group_aggregation === 'sum' ? `Total of ${a.n} reporting countries` : `Average of ${a.n} reporting countries, weighted`;
+    return `<div><span>${esc(name)}, ${y}</span><strong>${fmt(ind, a.value * rate, label)}</strong><span>${how}${isM(st.n) && st.cur !== 'SDR' ? ' · converted from SDR (derived)' : ''}</span></div>`;
+  };
+  const world = cell('World (reporting countries)', AGG.global?.['World (reporting countries)']?.[st.n]?.[y]);
+  const grp = st.grp ? cell(st.grp.replace('Developing countries - ', ''), AGG.upu_group?.[st.grp]?.[st.n]?.[y]) : '';
+  $('mtotal').innerHTML = world + grp || `<div><span>${y}</span><strong>—</strong><span>No total: this indicator is not added up across countries</span></div>`;
+  $('mtotal').style.gridTemplateColumns = grp ? '' : 'minmax(0,1fr)';
 }
 
 const tip = $('tip');

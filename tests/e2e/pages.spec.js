@@ -83,8 +83,13 @@ test('map defaults to operating revenue in USD; EUR available', async ({ page })
   await expect(page.locator('#ind')).toHaveValue('5.1');
   await expect(page.locator('#cur button.on')).toHaveText('USD');
   await expect(page.locator('#rank')).toContainText('USD');
+  await expect(page.locator('#mtotal')).toContainText('World (reporting countries), 2024');
+  await expect(page.locator('#mtotal')).toContainText('USD 414.18bn');
   await page.click('#cur button:has-text("EUR")');
   await expect(page.locator('#rank')).toContainText('EUR');
+  await expect(page.locator('#mtotal')).toContainText('EUR');
+  await page.selectOption('#grp', { index: 1 });
+  await expect(page.locator('#mtotal > div')).toHaveCount(2);
   await expect(page.locator('.hero .sub')).toHaveText('Click a country to open its profile. Choose an indicator and a year to see global overview.');
 });
 

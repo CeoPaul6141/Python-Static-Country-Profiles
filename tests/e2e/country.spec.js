@@ -84,7 +84,14 @@ test('volume trend starts in 2015 and shows growth in percent', async ({ page })
 test('sections, years, context bar and partial flows', async ({ page }) => {
   await page.goto('countries/morocco/');
   const heads = await page.locator('#tiles .sech h3').allTextContents();
-  expect(heads).toEqual(['Whole postal market', 'Revenue', 'Network', 'Access and delivery', 'Mail volumes', 'Staff']);
+  expect(heads).toEqual(['Whole postal market', 'National Post', 'Revenue', 'Network', 'Access and delivery', 'Mail volumes']);
+  // National Post cards in Paul's order; international flow cards are gone (the flows section covers them).
+  const np = await page.locator('#tiles .sec').nth(1).locator('.tile').evaluateAll(els => els.map(e => e.dataset.c));
+  expect(np).toEqual(['8.5', '3.1', '9.2', '10.4', '10.1']);
+  for (const c of ['9.3', '9.4', '10.2', '10.3', '10.5', '10.6']) await expect(page.locator(`.tile[data-c="${c}"]`)).toHaveCount(0);
+  await expect(page.locator('.tile[data-c="9.2"]')).toHaveCount(1);
+  // Card titles use the workbook's short Display names.
+  await expect(page.locator('.tile[data-c="9.2"] .lbl')).toHaveText('Letters (Domestic-DO)');
   await expect(page.locator('#ysel option')).toHaveCount(26);
   await expect(page.locator('#ysel option').last()).toHaveText('1999');
   // Context bar now sits below the indicator ledger.

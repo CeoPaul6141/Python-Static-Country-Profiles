@@ -92,6 +92,7 @@ MAP_CONTENT = """<section class="hero"><h1>World map</h1><p class="sub">Click a 
 </div>
 <div class="maplayout">
   <section class="panel"><h2 id="mtitle">Loading…</h2><p class="sub" id="msub"></p>
+    <div class="kpis" id="mtotal"></div>
     <svg class="bigmap" id="map" role="img"></svg><div class="legend" id="legend"></div>
     <p class="note">Each class holds about a fifth of the reporting countries. Grey: not reported that year. Nothing is estimated.</p></section>
   <section class="panel"><h2>Ranking</h2>
