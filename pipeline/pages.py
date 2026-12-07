@@ -96,7 +96,7 @@ MAP_CONTENT = """<section class="hero"><h1>World map</h1><p class="sub">Click a 
     <svg class="bigmap" id="map" role="img"></svg><div class="legend" id="legend"></div>
     <p class="note">Each class holds about a fifth of the reporting countries. Grey: not reported that year. Nothing is estimated.</p></section>
   <section class="panel"><h2>Ranking</h2>
-    <select id="grp" aria-label="Filter the ranking by UPU group" style="font:inherit;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px;width:100%;margin:6px 0 10px"></select>
+    <select id="grp" aria-label="Filter the ranking by region" style="font:inherit;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px;width:100%;margin:6px 0 10px"></select>
     <div class="ranked"><table id="rank"></table></div><p class="note" id="rnote"></p></section>
 </div>
 <div class="tip" id="tip" role="tooltip"></div>"""

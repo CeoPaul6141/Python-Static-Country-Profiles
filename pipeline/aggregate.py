@@ -41,3 +41,10 @@ def aggregate(method: str, values: dict[str, float], weights: dict[str, float] |
             return None
         return {"value": sum(v * wt for v, wt in pairs) / w, "n": len(pairs)}
     return None
+
+
+def main_region(region: str | None) -> str | None:
+    """Continent part of a workbook region: 'Africa (Eastern Africa)' -> 'Africa'."""
+    if not region:
+        return None
+    return region.split(" (", 1)[0].strip() or None

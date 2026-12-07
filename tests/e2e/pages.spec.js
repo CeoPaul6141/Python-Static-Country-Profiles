@@ -37,6 +37,28 @@ test('directory searches, groups and sorts', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('directory shows group subtotals and a grand total', async ({ page }) => {
+  await page.goto('countries/');
+  await expect(page.locator('#list tfoot tr.grand')).toContainText('Grand total');
+  await expect(page.locator('#list tr.sub')).toHaveCount(0);
+  await page.click('#grp button:has-text("Region")');
+  await expect(page.locator('#list tr.sub').first()).toContainText('total');
+  expect(await page.locator('#list tr.sub').count()).toBe(await page.locator('#list tr.gh').count());
+  await page.fill('#q', 'moroc');
+  await expect(page.locator('#list tfoot')).toContainText('Total shown');
+});
+
+test('map ranking filters by region', async ({ page }) => {
+  await page.goto('map/#i=9.2&y=2024');
+  await expect(page.locator('#rank tr').nth(1)).toBeVisible();
+  await page.selectOption('#grp', 'Africa');
+  await expect(page.locator('#rank')).toContainText('Morocco');
+  await expect(page.locator('#rank')).not.toContainText('France');
+  await expect(page.locator('#mtotal')).toContainText('Africa');
+  await page.selectOption('#grp', 'Africa (Northern Africa)');
+  await expect(page.locator('#rnote')).toContainText('Northern Africa');
+});
+
 test('map draws, ranks and follows the hash', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('map/#i=9.2&y=2024');

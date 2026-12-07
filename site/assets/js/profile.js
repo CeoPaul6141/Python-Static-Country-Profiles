@@ -237,11 +237,12 @@ function ledger() {
   }).join('') + '</tbody>';
 }
 
-const IDX = [['Letter post', '--c-net', ['9.2'], ['9.2', '9.3', '9.4']], ['Parcels', '--c-vol', ['10.4'], ['10.4', '10.5', '10.6']], ['Express', '--c-rev', ['10.1'], ['10.1', '10.2', '10.3']]];
-const ist = { scope: 'dom', log: false, start: null };
+// [label, colour, National Post domestic, National Post all flows, whole market (domestic only)]
+const IDX = [['Letter post', '--c-net', ['9.2'], ['9.2', '9.3', '9.4'], ['2.3']], ['Parcels', '--c-vol', ['10.4'], ['10.4', '10.5', '10.6'], ['2.4']], ['Express', '--c-rev', ['10.1'], ['10.1', '10.2', '10.3'], ['2.5']]];
+const ist = { src: 'post', scope: 'dom', log: false, start: null };
 const IDX_DEFAULT = 2015;
 const pctLbl = x => { const p = x - 100, a = Math.abs(p); if (a < 0.05) return '0%'; return (p > 0.05 ? '+' : p < -0.05 ? '−' : '') + (a >= 10 ? Math.round(a).toLocaleString('en-US') : a.toFixed(1)) + '%'; };
-const idxVal = (p, y) => { const ks = ist.scope === 'dom' ? p[2] : p[3]; let s = 0; for (const k of ks) { const x = v(k, y); if (x == null) return null; s += x; } return s; };
+const idxVal = (p, y) => { const ks = ist.src === 'market' ? p[4] : ist.scope === 'dom' ? p[2] : p[3]; let s = 0; for (const k of ks) { const x = v(k, y); if (x == null) return null; s += x; } return s; };
 const idxFirst = () => { let f = 9999; for (const p of IDX) for (let y = FIRST; y <= LAST; y++) if (idxVal(p, y) != null) { f = Math.min(f, y); break; } return f; };
 const idxEl = $('idx');
 function idxData() {
@@ -277,14 +278,18 @@ function drawIdx() {
 const roI = new ResizeObserver(drawIdx); roI.observe(idxEl);
 function idx() {
   const f = idxFirst(), r = $('idxr');
-  if (f === 9999) { $('idxsub').textContent = `No letter-post, parcel or express volumes reported for ${P.name}.`; r.disabled = true; idxEl.innerHTML = ''; $('idxl').innerHTML = ''; return; }
+  const mkt = ist.src === 'market', who = mkt ? 'Whole postal market' : 'National Post';
+  $('idxsrc').innerHTML = '<label>Volumes of</label>' + [['market', 'Market'], ['post', 'National Post']].map(([k, l]) => `<button data-isrc="${k}" class="${k === ist.src ? 'on' : ''}" aria-pressed="${k === ist.src}">${l}</button>`).join('');
+  $('idxscope').hidden = mkt;
+  if (f === 9999) { $('idxsub').textContent = `No ${mkt ? 'whole-market' : 'National Post'} letter, parcel or express volumes reported for ${P.name}.`; r.disabled = true; idxEl.innerHTML = ''; $('idxl').innerHTML = ''; return; }
+  r.disabled = false;
   const maxStart = Math.max(f, st.y - 1);
   r.min = f; r.max = maxStart;
   if (ist.start == null) ist.start = Math.max(f, IDX_DEFAULT);
   if (ist.start < f) ist.start = f;
   if (ist.start > maxStart) ist.start = maxStart;
   r.value = ist.start; $('idxy').textContent = ist.start;
-  $('idxsub').textContent = `National Post · ${ist.scope === 'dom' ? 'domestic items' : 'domestic plus international dispatch and receipt'}, % change from ${ist.start} to ${st.y}. Data for ${P.name} starts in ${f}.`;
+  $('idxsub').textContent = `${who} · ${mkt || ist.scope === 'dom' ? 'domestic items' : 'domestic plus international dispatch and receipt'}, % change from ${ist.start} to ${st.y}. Data for ${P.name} starts in ${f}.`;
   $('idxscope').innerHTML = '<label>Scope</label>' + [['dom', 'Domestic'], ['all', 'All flows']].map(([k, l]) => `<button data-is="${k}" class="${k === ist.scope ? 'on' : ''}" aria-pressed="${k === ist.scope}">${l}</button>`).join('');
   $('idxscale').innerHTML = '<label>Scale</label>' + [['lin', 'Linear'], ['log', 'Log']].map(([k, l]) => `<button data-il="${k}" class="${(k === 'log') === ist.log ? 'on' : ''}" aria-pressed="${(k === 'log') === ist.log}">${l}</button>`).join('');
   const data = idxData();
@@ -302,6 +307,7 @@ document.addEventListener('click', e => {
   else if (b.dataset.s) { st.sec = b.dataset.s; controls(); tiles(); }
   else if (b.dataset.c) { st.sel = b.dataset.c; tiles(); position(); openTrend(st.sel); }
   else if (b.dataset.cur) { st.cur = b.dataset.cur; store.set('pip-currency', st.cur); all(); }
+  else if (b.dataset.isrc) { ist.src = b.dataset.isrc; ist.start = null; idx(); }
   else if (b.dataset.is) { ist.scope = b.dataset.is; idx(); }
   else if (b.dataset.il) { ist.log = b.dataset.il === 'log'; idx(); }
   else if (b.dataset.p) { st.prod = b.dataset.p; flows(); }
