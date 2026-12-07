@@ -116,3 +116,15 @@ test('tiles show the full name on hover and the operator chip says National Post
   await page.keyboard.press('Escape');
   await expect(page.locator('#trend')).toBeHidden();
 });
+
+test('volume trend switches between Market and National Post', async ({ page }) => {
+  await page.goto('countries/morocco/');
+  await expect(page.locator('#idxsrc button.on')).toHaveText('National Post');
+  await expect(page.locator('#idxsub')).toContainText('National Post');
+  await page.click('#idxsrc button:has-text("Market")');
+  await expect(page.locator('#idxsub')).toContainText('Whole postal market');
+  await expect(page.locator('#idxscope')).toBeHidden();
+  await page.click('#idxsrc button:has-text("National Post")');
+  await expect(page.locator('#idxscope')).toBeVisible();
+  await expect(page.locator('#idxl')).toContainText('Letter post −53% in 2024');
+});

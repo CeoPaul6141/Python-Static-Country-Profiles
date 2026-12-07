@@ -99,3 +99,14 @@ def test_eur_rate_needs_agreement():
             for i in range(7)}
     r = eur_rates(SimpleNamespace(values=vals), cs)
     assert r[2000]["rate"] == 1.4 and r[2000]["n"] == 5 and 1999 not in r
+
+
+def test_main_region_and_its_aggregates(dist):
+    assert aggregate.main_region("Africa (Eastern Africa)") == "Africa"
+    assert aggregate.main_region("Europe") == "Europe"
+    assert aggregate.main_region(None) is None
+    agg = json.loads((dist / "data" / "aggregates.json").read_text())
+    subs = [v for k, v in agg["region"].items() if k.startswith("Africa (")]
+    y = "2022"
+    total = sum(s["5.1"][y]["value"] for s in subs if y in s.get("5.1", {}))
+    assert agg["region_main"]["Africa"]["5.1"][y]["value"] == pytest.approx(total, rel=1e-6)

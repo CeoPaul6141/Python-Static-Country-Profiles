@@ -10,6 +10,7 @@ import unicodedata
 from collections import defaultdict
 
 from . import aggregate as agg
+from .aggregate import main_region
 from . import config, currency, derive
 from .load import load_registry, load_workbook
 from .normalise import BuildError, normalise
@@ -115,6 +116,7 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
     dims = {
         "upu_group": lambda i: group_of.get(i),
         "region": lambda i: dim[i].get("region"),
+        "region_main": lambda i: main_region(dim[i].get("region")),
         "income_group": lambda i: dim[i].get("income_group"),
         "global": lambda i: "World (reporting countries)",
     }
@@ -196,7 +198,7 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
     dump(data / "indicators.json", [{k: x[k] for k in (
         "number", "source_indicator_code", "display_name", "source_scope", "family", "scope", "unit",
         "display_format", "sort_order", "country_key", "country_section", "map_eligible", "rank_eligible",
-        "group_aggregation", "direction", "mail_class")}
+        "group_aggregation", "additive_across_countries", "weight_indicator_number", "direction", "mail_class")}
         | {"short": wb.short_names.get(x["source_indicator_code"]) or x["display_name"],
            "coverage": coverage_by[x["number"]]} for x in registry])
     for num, d in maps.items():
