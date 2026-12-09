@@ -124,3 +124,17 @@ test('countries: no grouping by default, operators column, EUR revenue', async (
   await page.click('#cur button:has-text("EUR")');
   await expect(page.locator('#count')).toContainText('Revenue in EUR');
 });
+
+test('country tables are colour coded by region', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('countries/');
+  await expect(page.locator('#list .rglegend span')).toHaveCount(6);
+  const morocco = page.locator('#list tbody tr', { hasText: 'Morocco' });
+  await expect(morocco).toHaveAttribute('data-rg', '1');
+  await expect(morocco.locator('.rgn')).toHaveText('AFR');
+  await page.goto('map/');
+  await expect(page.locator('#rglg .rglegend span')).toHaveCount(6);
+  await expect(page.locator('#rank tbody tr[data-rg]').first()).toBeVisible();
+  expect(await page.locator('#rank tbody tr:not([data-rg])').count()).toBe(0);
+  expect(errors).toEqual([]);
+});

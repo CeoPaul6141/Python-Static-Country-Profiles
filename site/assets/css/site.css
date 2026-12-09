@@ -173,3 +173,12 @@ details ul{margin:8px 0 0;padding-left:18px}
 .trendhead h2{margin:2px 0 0}
 .trend .x{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;width:40px;height:40px;font-size:22px;line-height:1;flex:none;cursor:pointer}
 @media(max-width:600px){.trend{padding:16px}.trend .kpis{grid-template-columns:minmax(0,1fr)}.trend .kpis div+div{border-left:0;border-top:1px solid var(--line)}}
+/* Region colour coding (common.js rgRow/rgTag/rgLegend). Hues from a validated categorical set, light and dark steps. */
+:root{--rg1:light-dark(#d9621f,#e76624);--rg2:light-dark(#257de0,#338ced);--rg3:light-dark(#d1477f,#e24d8b);--rg4:light-dark(#6a4ce2,#9887ef);--rg5:light-dark(#008a17,#0aac23);--rg6:light-dark(#00866c,#00a888);--rgx:var(--mute)}
+[data-rg="1"]{--rg:var(--rg1)}[data-rg="2"]{--rg:var(--rg2)}[data-rg="3"]{--rg:var(--rg3)}[data-rg="4"]{--rg:var(--rg4)}[data-rg="5"]{--rg:var(--rg5)}[data-rg="6"]{--rg:var(--rg6)}[data-rg=x]{--rg:var(--rgx)}
+tr[data-rg]>:first-child{box-shadow:inset 4px 0 0 var(--rg);padding-left:12px}
+.rgn{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:600;letter-spacing:.03em;color:var(--mute);margin-left:8px;white-space:nowrap;vertical-align:1px}
+.rgn i,.rglegend i{width:8px;height:8px;border-radius:50%;background:var(--rg);flex:none;display:inline-block}
+.rglegend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--mute);margin:6px 0 10px}
+.rglegend span{display:inline-flex;align-items:center;gap:6px}.rglegend b{font-weight:600;color:var(--ink);font-size:11px;letter-spacing:.03em}
+.peer[data-rg]>span:first-child{box-shadow:inset 3px 0 0 var(--rg);padding-left:8px}
