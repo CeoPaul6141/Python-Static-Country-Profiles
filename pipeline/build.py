@@ -213,6 +213,7 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
     dump(data / "highlights" / "index.json", {
         "span": highlights.SPAN, "years": sorted(hl),
         "definitions": highlights.DEFINITIONS, "gdp_available": bool(wb.gdp),
+        "gdp_attribution": gdp_growth(wb.gdp, set(isos))["attribution"] if wb.gdp else None,
         "counts": {str(y): {k: len(v) for k, v in per.items()} for y, per in hl.items()}})
     meta = {
         "site": config.SITE_NAME, "domain": config.DOMAIN,

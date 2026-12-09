@@ -21,8 +21,8 @@ DEFINITIONS = {
     "revenue": {"title": "Revenue growth", "inputs": [REVENUE],
                 "measure": "Percentage change in the National Post's operating revenue (5.1)"},
     "gdp": {"title": "Revenue growth vs GDP growth", "inputs": [REVENUE, "GDP"],
-            "measure": "Operating revenue growth (5.1) minus real GDP growth (World Bank, NY.GDP.MKTP.KD.ZG, "
-                       "from the workbook's DIM_GDP_WB table, five annual rates compounded)"},
+            "measure": "Operating revenue growth (5.1) minus real GDP growth over the same five years "
+                       "(five annual rates compounded)"},
     "volume": {"title": "National Post volume growth", "inputs": list(VOLUME),
                "measure": "Percentage change in items handled: domestic plus international dispatch, "
                           "letters (9.2, 9.3), parcels (10.4, 10.5) and express (10.1, 10.2)"},

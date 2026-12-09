@@ -41,7 +41,7 @@ function rows(key, data, y) {
     const ra = rateFor(META, st.cur, String(a)), rb = rateFor(META, st.cur, String(y));
     if (ra == null || rb == null) return [];
     return list.map(([iso, s, e, gd]) => { const g = growth(s * ra, e * rb); if (g == null) return null; const gap = g - gd;
-      return { iso, v: gap, label: sign(gap) + Math.abs(gap).toFixed(1) + ' pp', title: `${name([iso])}: revenue ${pctTxt(g)} (${st.cur}), GDP ${pctTxt(gd)} (World Bank, real), ${a}–${y}` }; }).filter(Boolean);
+      return { iso, v: gap, label: sign(gap) + Math.abs(gap).toFixed(1) + ' pp', title: `${name([iso])}: revenue ${pctTxt(g)} (${st.cur}), GDP ${pctTxt(gd)} (real; ${IDX.gdp_attribution.split(' (')[0]}), ${a}–${y}` }; }).filter(Boolean);
   }
   if (key === 'volume') return list.map(([iso, s, e, cs]) => { const g = growth(s, e); return { iso, v: g, label: pctTxt(g), title: `${name([iso])}: ${comp(s)} items in ${a}, ${comp(e)} in ${y} (${compsTxt(cs)})`, partial: cs.length < 6 }; });
   if (key === 'productivity') return list.map(([iso, vs, ve, ss, se, cs]) => { const pa = vs / ss, pb = ve / se, g = growth(pa, pb); return { iso, v: g, label: pctTxt(g), title: `${name([iso])}: ${comp(pa)} items per staff in ${a}, ${comp(pb)} in ${y} (${compsTxt(cs)})`, partial: cs.length < 6 }; });
@@ -112,7 +112,7 @@ function card(key, data, y) {
 <p class="sub">${esc(d.measure)}. ${what}. ${sp.n} countries${esc(reg)} reported it in every year ${a}–${y}.</p>${extra}${why}
 ${sp.n ? `<div class="hlcols"><div><h3>Top ${sp.top.length}: winners</h3><div class="hlfig" data-k="${key}-top"></div></div>
 <div><h3>Bottom ${sp.bottom.length}: losers</h3>${sp.bottom.length ? `<div class="hlfig" data-k="${key}-bot"></div>` : empty()}</div></div>` : (why ? '' : empty())}
-<p class="note">Derived from reported values.${key === 'gdp' ? ' GDP growth: World Bank (annual GDP growth, NY.GDP.MKTP.KD.ZG), as included in the workbook.' : ''}${star}</p></section>`, figs: { [key + '-top']: [sp.top, dom], [key + '-bot']: [sp.bottom, dom] } };
+<p class="note">Derived from reported values.${key === 'gdp' ? ` GDP growth: ${esc(IDX.gdp_attribution)}.` : ''}${star}</p></section>`, figs: { [key + '-top']: [sp.top, dom], [key + '-bot']: [sp.bottom, dom] } };
 }
 const empty = () => '<p class="note">No country qualifies for this year and region.</p>';
 
