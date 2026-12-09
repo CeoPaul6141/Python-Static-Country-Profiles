@@ -83,6 +83,7 @@ test('volume trend starts in 2015 and shows growth in percent', async ({ page })
 
 test('sections, years, context bar and partial flows', async ({ page }) => {
   await page.goto('countries/morocco/');
+  await expect(page.locator('#tiles .sech h3')).toHaveCount(7);
   const heads = await page.locator('#tiles .sech h3').allTextContents();
   expect(heads).toEqual(['Whole postal market', 'National Post', 'Revenue', 'Network', 'Access and delivery', 'Mail volumes', 'Staff']);
   // Registry v20.1 puts 3.4 (FTE) back in Staff as a key card.

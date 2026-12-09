@@ -230,6 +230,7 @@ def gdp_growth(gdp: dict, isos: set[str]) -> dict:
     values = {iso: {str(y): round(v[y], 3) for y in years if y in v}
               for iso, v in sorted(gdp["values"].items()) if iso in isos}
     return {"name": gdp["name"], "code": gdp["code"], "sheet": config.GDP_SHEET, "unit": "%",
+            "attribution": "World Bank (annual GDP growth, NY.GDP.MKTP.KD.ZG), as included in the workbook",
             "years": [config.FIRST_YEAR, config.LAST_YEAR], "values": {k: v for k, v in values.items() if v}}
 
 

@@ -137,6 +137,8 @@ def about_content(meta: dict, inds: list[dict]) -> str:
 <h2>What is covered</h2>
 <ul><li>{meta['countries']} countries and territories, {meta['years'][0]}–{meta['years'][1]}, {meta['observations']:,} reported values.</li>
 <li>{len(inds)} indicators, listed on the <a href="{{{{root}}}}indicators/">indicators page</a>. Most describe the designated operator; the "Whole postal market" indicators cover all licensed operators.</li></ul>
+<h2>GDP growth</h2>
+<p>Comparisons with economic growth use GDP growth (annual %) from the World Bank's World Development Indicators (NY.GDP.MKTP.KD.ZG, licensed CC BY 4.0), which the workbook carries in its DIM_GDP_WB sheet. It is the only figure on this site that does not come from the UPU, and it is credited wherever it appears. Countries and years without a World Bank value are left blank.</p>
 <h2>Gaps and status codes</h2>
 <p>A missing year stays missing. Nothing is estimated, interpolated or carried forward. Where the workbook marks a value as <i>no data</i> (ND) or <i>not applicable</i> (NA), the site shows that label. Notes attached to a value in the workbook are shown beside it.</p>
 <h2>Change and trends</h2>

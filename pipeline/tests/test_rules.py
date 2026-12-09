@@ -118,7 +118,7 @@ def test_gdp_growth_from_workbook_sheet(model, dist):
     assert wb.gdp and wb.gdp["code"] == "NY.GDP.MKTP.KD.ZG"
     g = json.loads((dist / "data" / "gdp-growth.json").read_text())
     countries = {c["iso3"] for c in json.loads((dist / "data" / "countries.json").read_text())}
-    assert g["sheet"] == "DIM_GDP_WB" and set(g["values"]) <= countries
+    assert g["sheet"] == "DIM_GDP_WB" and "World Bank" in g["attribution"] and set(g["values"]) <= countries
     assert "AFE" not in g["values"] and "MAR" in g["values"]
     assert all(1999 <= int(y) <= 2024 for v in g["values"].values() for y in v)
     raw = wb.gdp["values"]["MAR"]
