@@ -46,6 +46,10 @@ def render_pages(dist: Path, directory: list[dict], meta: dict, chrome, missing_
     _write(dist, "map/", _page(chrome, meta, "map/", "World map · Postal Intelligence Portal",
                                "Map and ranking of postal indicators across countries, by year.",
                                MAP_CONTENT, "map.js"))
+    _write(dist, "highlights/", _page(chrome, meta, "highlights/", "Yearly highlights · Postal Intelligence Portal",
+                                      "Winners and losers in the postal sector over five years: competition, revenue, "
+                                      "volumes, productivity and international mail, worldwide and by region.",
+                                      HIGHLIGHTS_CONTENT, "highlights.js"))
     _write(dist, "indicators/", _page(chrome, meta, "indicators/", "Indicators · Postal Intelligence Portal",
                                       f"The {len(inds)} postal indicators on this site, with units and coverage.",
                                       indicators_content(inds, meta)))
@@ -68,7 +72,7 @@ def not_found(dist: Path, meta: dict, chrome) -> None:
 
 def seo_files(dist: Path, directory: list[dict], meta: dict) -> None:
     base = f"https://{meta.get('domain', 'postalsector.com')}/"
-    paths = ["", "countries/", "map/", "indicators/", "about/"] + [f"countries/{c['slug']}/" for c in directory]
+    paths = ["", "countries/", "map/", "highlights/", "indicators/", "about/"] + [f"countries/{c['slug']}/" for c in directory]
     urls = "".join(f"<url><loc>{base}{p}</loc><lastmod>{meta['built'][:10]}</lastmod></url>" for p in paths)
     (dist / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
                                       f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n')
@@ -100,6 +104,16 @@ MAP_CONTENT = """<section class="hero"><h1>World map</h1><p class="sub">Click a 
     <div id="rglg"></div><div class="ranked"><table id="rank"></table></div><p class="note" id="rnote"></p></section>
 </div>
 <div class="tip" id="tip" role="tooltip"></div>"""
+
+
+HIGHLIGHTS_CONTENT = """<section class="hero"><h1>Yearly highlights</h1><p class="sub" id="hlsub">Winners and losers over five years.</p></section>
+<div class="toolbar">
+  <label class="seg"><span class="sr">Year</span><select id="yr" aria-label="Year"></select></label>
+  <label class="seg"><select id="grp" aria-label="Region"></select></label>
+  <div class="seg" id="cur"></div>
+</div>
+<div id="hl"><p class="loading">Loading…</p></div>
+<noscript><p class="note">This page needs JavaScript to draw its charts.</p></noscript>"""
 
 
 def _cov_bars(cov: dict, total: int) -> str:
@@ -150,6 +164,8 @@ def about_content(meta: dict, inds: list[dict]) -> str:
 <p>Ranks, maps and comparisons use SDR, US dollars or euros, never local currencies. Because one rate applies to every country in a given year, the order of countries is the same in all three.</p>
 <h2>Derived values</h2>
 <p>Some values are calculated from reported ones and are labelled as derived: converted currency amounts; revenue by line of business (operating revenue × reported share); international exports, imports and net balance (summing the flows that are reported; net balance only where exports and imports cover the same products); and totals for groups of countries.</p>
+<h2>Yearly highlights</h2>
+<p>The <a href="{{{{root}}}}highlights/">yearly highlights</a> rank countries over the five years to a chosen year. A country appears in a chart only if it reported every figure behind that chart in each of the six years; nothing is filled in. Revenue growth uses operating revenue (5.1). Volume counts the National Post's domestic items plus international dispatch for letters, parcels and express, using only the products reported in all six years. Productivity is that volume divided by total staff (3.1). Exports are international dispatch and imports international receipt. Market competition uses the number of licensed, authorised or declared operators (2.1), reported from 2015. GDP is not in the workbook, so revenue is not compared with GDP. Large swings can reflect a change in how a country reports, so check a country's own page before quoting a figure.</p>
 <h2>Ranks and totals</h2>
 <p>Ranks count only the countries that reported an indicator that year, largest first. Totals for regions, UPU groups and the world add up reporting countries only and say how many reported. They are not estimates for countries that did not report.</p>
 <h2>Groups</h2>

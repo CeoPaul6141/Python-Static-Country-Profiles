@@ -93,7 +93,7 @@ test('404 page, sitemap and robots', async ({ page, request }) => {
   await expect(page.locator('h1')).toHaveText('Page not found');
   const sm = await (await request.get('sitemap.xml')).text();
   expect(sm).toContain('https://postalsector.com/countries/morocco/');
-  expect((sm.match(/<url>/g) || []).length).toBe(219);
+  expect((sm.match(/<url>/g) || []).length).toBe(220);
   expect(await (await request.get('robots.txt')).text()).toContain('Sitemap: https://postalsector.com/sitemap.xml');
   expect(await (await request.get('CNAME')).text()).toBe('postalsector.com\n');
   expect(errors).toEqual([]);
@@ -136,5 +136,23 @@ test('country tables are colour coded by region', async ({ page }) => {
   await expect(page.locator('#rglg .rglegend span')).toHaveCount(6);
   await expect(page.locator('#rank tbody tr[data-rg]').first()).toBeVisible();
   expect(await page.locator('#rank tbody tr:not([data-rg])').count()).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('yearly highlights: winners and losers, region filter, no GDP', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('highlights/');
+  await expect(page.locator('#yr')).toHaveValue('2024');
+  await expect(page.locator('.hl h2', { hasText: 'Regions at a glance' })).toBeVisible();
+  await expect(page.locator('.hlfig svg')).toHaveCount(10);
+  await expect(page.locator('.hl', { hasText: 'Revenue growth vs GDP growth' })).toContainText('does not report GDP');
+  await page.selectOption('#grp', 'Africa');
+  expect(page.url()).toContain('r=Africa');
+  await expect(page.locator('.hl h2', { hasText: 'Regions at a glance' })).toHaveCount(0);
+  const names = await page.locator('.hlfig .hrg').allTextContents();
+  expect(names.length).toBeGreaterThan(0);
+  expect(new Set(names)).toEqual(new Set(['AFR']));
+  await page.selectOption('#yr', '2015');
+  await expect(page.locator('.hl', { hasText: 'Market competition' })).toContainText('reported from 2015');
   expect(errors).toEqual([]);
 });
