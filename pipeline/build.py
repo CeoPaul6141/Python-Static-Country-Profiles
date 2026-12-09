@@ -217,8 +217,20 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
         "built": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
     dump(data / "meta.json", meta)
+    if wb.gdp:
+        dump(data / "gdp-growth.json", gdp_growth(wb.gdp, set(isos)))
     (dist / "CNAME").write_text(config.DOMAIN + "\n")
     return {"meta": meta, "missing": missing}
+
+
+def gdp_growth(gdp: dict, isos: set[str]) -> dict:
+    """GDP growth (annual %) from the workbook's DIM_GDP_WB sheet, for site countries and years only.
+    Matched on ISO3; group rows (regions, income groups) have no match and are left out. No filling."""
+    years = range(config.FIRST_YEAR, config.LAST_YEAR + 1)
+    values = {iso: {str(y): round(v[y], 3) for y in years if y in v}
+              for iso, v in sorted(gdp["values"].items()) if iso in isos}
+    return {"name": gdp["name"], "code": gdp["code"], "sheet": config.GDP_SHEET, "unit": "%",
+            "years": [config.FIRST_YEAR, config.LAST_YEAR], "values": {k: v for k, v in values.items() if v}}
 
 
 def dump(path, obj):

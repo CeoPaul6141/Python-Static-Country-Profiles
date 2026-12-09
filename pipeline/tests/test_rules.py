@@ -110,3 +110,16 @@ def test_main_region_and_its_aggregates(dist):
     y = "2022"
     total = sum(s["5.1"][y]["value"] for s in subs if y in s.get("5.1", {}))
     assert agg["region_main"]["Africa"]["5.1"][y]["value"] == pytest.approx(total, rel=1e-6)
+
+
+def test_gdp_growth_from_workbook_sheet(model, dist):
+    """DIM_GDP_WB loads by ISO3, keeps site countries and years only, and never fills gaps."""
+    _, wb, _ = model
+    assert wb.gdp and wb.gdp["code"] == "NY.GDP.MKTP.KD.ZG"
+    g = json.loads((dist / "data" / "gdp-growth.json").read_text())
+    countries = {c["iso3"] for c in json.loads((dist / "data" / "countries.json").read_text())}
+    assert g["sheet"] == "DIM_GDP_WB" and set(g["values"]) <= countries
+    assert "AFE" not in g["values"] and "MAR" in g["values"]
+    assert all(1999 <= int(y) <= 2024 for v in g["values"].values() for y in v)
+    raw = wb.gdp["values"]["MAR"]
+    assert g["values"]["MAR"] == {str(y): round(v, 3) for y, v in raw.items() if 1999 <= y <= 2024}
