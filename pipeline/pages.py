@@ -97,7 +97,7 @@ MAP_CONTENT = """<section class="hero"><h1>World map</h1><p class="sub">Click a 
     <p class="note">Each class holds about a fifth of the reporting countries. Grey: not reported that year. Nothing is estimated.</p></section>
   <section class="panel"><h2>Ranking</h2>
     <select id="grp" aria-label="Filter the ranking by region" style="font:inherit;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px;width:100%;margin:6px 0 10px"></select>
-    <div class="ranked"><table id="rank"></table></div><p class="note" id="rnote"></p></section>
+    <div id="rglg"></div><div class="ranked"><table id="rank"></table></div><p class="note" id="rnote"></p></section>
 </div>
 <div class="tip" id="tip" role="tooltip"></div>"""
 
@@ -153,7 +153,7 @@ def about_content(meta: dict, inds: list[dict]) -> str:
 <h2>Ranks and totals</h2>
 <p>Ranks count only the countries that reported an indicator that year, largest first. Totals for regions, UPU groups and the world add up reporting countries only and say how many reported. They are not estimates for countries that did not report.</p>
 <h2>Groups</h2>
-<ul><li><b>Region</b>: where a country is in the world, by continent and sub-region (for example "Africa (Northern Africa)" or "Europe (Western Europe)"). The countries page groups by the continent.</li>
+<ul><li><b>Region</b>: where a country is in the world, by continent and sub-region (for example "Africa (Northern Africa)" or "Europe (Western Europe)"). The countries page groups by the continent, and every table that lists countries marks each one with its continent colour and a short code (AFR, AME, ASI, EUR, LAC, OCE).</li>
 <li><b>Income group</b>: how rich a country is, by income per person, in four bands: high, upper middle, lower middle and low income.</li>
 <li><b>UPU group</b>: the grouping the UPU uses for its postal statistics. Industrialized countries form one group, and developing countries are split into five regions: Africa (not including Arab countries), Arab countries, Asia and Pacific, Europe and CIS, and Latin America and Caribbean. Country pages compare each country with the other members of its UPU group.</li></ul>
 <p>All three come from the workbook: UPU groups from its regional sheets, regions and income groups from its country table.</p>
