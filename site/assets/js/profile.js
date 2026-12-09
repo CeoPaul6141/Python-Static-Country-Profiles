@@ -6,8 +6,8 @@ const get = p => fetch(root + 'data/' + p).then(r => { if (!r.ok) throw new Erro
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-const [P, INDS, META, DIR, MAP] = await Promise.all([
-  get(`countries/${ISO3}.json`), get('indicators.json'), get('meta.json'), get('countries.json'), get('map-paths.json'),
+const [P, INDS, META, DIR, MAP, KDEFS] = await Promise.all([
+  get(`countries/${ISO3}.json`), get('indicators.json'), get('meta.json'), get('countries.json'), get('map-paths.json'), get('kpis.json'),
 ]);
 
 const LAST = META.years[1], FIRST = META.years[0];
@@ -15,6 +15,14 @@ const YEARS = Array.from({ length: LAST - FIRST + 1 }, (_, i) => LAST - i), SPAN
 // Thin out x-axis year labels so they never overlap.
 const showYr = (y, w) => { const every = Math.ceil(SPAN.length / Math.max(4, Math.floor(w / 46))), sel = st.y; if (y === sel) return true; return (LAST - y) % every === 0 && Math.abs(y - sel) >= Math.ceil(every / 2); };
 const IND = Object.fromEntries(INDS.map(i => [i.number, i]));
+// Derived KPIs (pipeline/derive.py) behave like indicators on this page: tile, sparkline, trend dialog.
+// Money KPIs carry unit 'SDR' so they follow the currency switch.
+const KPI_IDS = KDEFS.map(k => k.id);
+for (const [n, k] of KDEFS.entries()) {
+  IND[k.id] = { number: k.id, display_name: k.label, short: k.label, unit: k.money ? 'SDR' : k.unit, per: k.unit, display_format: k.format,
+    source_scope: 'derived KPI', country_key: 'yes', country_section: 'kpi', map_eligible: 'no', rank_eligible: 'no', sort_order: 9000 + n, derived: true, formula: k.formula };
+  const s = (P.derived.kpis || {})[k.id]; if (s) P.series[k.id] = s;
+}
 const NAME = Object.fromEntries(DIR.map(c => [c.iso3, c.name]));
 const PEERS = new Set(DIR.filter(c => c.upu_group && c.upu_group === P.upu_group).map(c => c.iso3));
 const groupLabel = (P.upu_group || '').replace('Developing countries - ', '');
@@ -36,12 +44,14 @@ const S = c => { const s = P.series[c]; if (!s) return {}; return isM(c) ? (s[KE
 const v = (c, y) => S(c)[y];
 const latest = (c, y) => { const s = S(c); for (let k = y; k >= FIRST; k--) if (s[k] != null) return { y: k, v: s[k] }; return null; };
 const prev = (c, y) => latest(c, y - 1);
-const SECS = { 'whole-market': ['Whole postal market', '--c-mkt'], 'national-post': ['National Post', '--red'], revenue: ['Revenue', '--c-rev'], network: ['Network', '--c-net'], delivery: ['Access and delivery', '--c-acc'], volumes: ['Mail volumes', '--c-vol'], staff: ['Staff', '--c-staff'] };
+const SECS = { 'whole-market': ['Whole postal market', '--c-mkt'], 'national-post': ['National Post', '--red'], kpi: ['KPIs', '--c-kpi'], revenue: ['Revenue', '--c-rev'], network: ['Network', '--c-net'], delivery: ['Access and delivery', '--c-acc'], volumes: ['Mail volumes', '--c-vol'], staff: ['Staff', '--c-staff'] };
 // Key figures of the National Post get their own section, in this order (Paul, Dec 6).
 const NATIONAL = ['8.5', '3.1', '9.2', '10.4', '10.1'];
 // International dispatch/receipt cards are left out: the International flows section covers them.
 const FLOW_CODES = new Set(['9.3', '9.4', '10.2', '10.3', '10.5', '10.6']);
-const secOf = i => i.country_key !== 'yes' || FLOW_CODES.has(i.number) ? null : NATIONAL.includes(i.number) ? 'national-post' : (i.country_section || 'delivery');
+// KPI section (Paul, Dec 9): items per inhabitant (9.1, reported) first, then the derived KPIs.
+const KPI_SEC = ['9.1', ...KPI_IDS];
+const secOf = i => i.country_key !== 'yes' || FLOW_CODES.has(i.number) ? null : NATIONAL.includes(i.number) ? 'national-post' : KPI_SEC.includes(i.number) ? 'kpi' : (i.country_section || 'delivery');
 const cardName = i => i.short || i.display_name;
 const SPARK_YEARS = 10;
 const comp = x => { const a = Math.abs(x); return a >= 1e9 ? (x / 1e9).toFixed(2) + 'bn' : a >= 1e6 ? (x / 1e6).toFixed(2) + 'm' : a >= 1e5 ? (x / 1e3).toFixed(1) + 'k' : Number.isInteger(x) || a >= 100 ? Math.round(x).toLocaleString('en-US') : x.toFixed(2); };
@@ -57,7 +67,7 @@ function fmt(c, x, label) {
   if (f === 'ordinal-J+n') return 'J+' + x;
   return comp(x);
 }
-const unitOf = c => { const u = IND[c].unit; return u === 'SDR' || u === '%' ? '' : u.startsWith('millions') ? 'inhabitants' : u; };
+const unitOf = c => { if (IND[c].per) return IND[c].per; const u = IND[c].unit; return u === 'SDR' || u === '%' ? '' : u.startsWith('millions') ? 'inhabitants' : u; };
 const statusOf = (c, y) => (P.status[c] || {})[y];
 function change(c, y) {
   const cur = latest(c, y); if (!cur) return null;
@@ -79,8 +89,9 @@ function spark(c, y, col) {
   const cur = latest(c, y), dot = cur && cur.y >= a ? `<circle cx="${X(cur.y)}" cy="${Y(cur.v)}" r="3" fill="var(${col})" stroke="var(--card)" stroke-width="1.5"/>` : '';
   return `<svg class="spark" viewBox="0 0 96 34" aria-hidden="true"><path d="${d}" fill="none" stroke="var(${col})" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>${dot}</svg>`;
 }
-const cardOrder = i => NATIONAL.includes(i.number) ? NATIONAL.indexOf(i.number) - 1000 : i.sort_order;
-const kpis = INDS.filter(i => secOf(i) && secOf(i) !== 'context').sort((a, b) => cardOrder(a) - cardOrder(b));
+const cardOrder = i => NATIONAL.includes(i.number) ? NATIONAL.indexOf(i.number) - 1000 : KPI_SEC.includes(i.number) ? KPI_SEC.indexOf(i.number) - 500 : i.sort_order;
+const codeOf = i => i.derived ? 'Derived: ' + i.formula : i.number + ' ' + i.display_name;
+const kpis = INDS.concat(KPI_IDS.map(k => IND[k])).filter(i => secOf(i) && secOf(i) !== 'context').sort((a, b) => cardOrder(a) - cardOrder(b));
 
 function header() {
   const y = st.y;
@@ -100,20 +111,41 @@ function controls() {
   $('secs').innerHTML = '<label>Section</label>' + [['all', 'All']].concat(Object.entries(SECS).filter(([k]) => kpis.some(i => secOf(i) === k)).map(([k, x]) => [k, x[0]])).map(([k, l]) => `<button data-s="${k}" class="${k === st.sec ? 'on' : ''}" aria-pressed="${k === st.sec}">${l}</button>`).join('');
 }
 
+// Five-year revenue growth vs volume growth (derived). Both ends must be reported: nothing is filled in.
+const GROWTH = [['letters', 'Letter post', 'letter-post items, domestic plus international dispatch (9.2, 9.3); revenue = operating revenue × letter-post share (6.1)'],
+  ['parcels_express', 'Parcels and express', 'parcels and express items, domestic plus international dispatch (10.1, 10.2, 10.4, 10.5); revenue = operating revenue × parcels and logistics share (6.2)']];
+const gpct = x => x == null ? '—' : (x > 0.05 ? '+' : x < -0.05 ? '−' : '') + (Math.abs(x) >= 100 ? Math.round(Math.abs(x)).toLocaleString('en-US') : Math.abs(x).toFixed(1)) + '%';
+function growthPanel(y) {
+  const G = P.derived.growth || {}, a = y - 5;
+  const rows = GROWTH.map(([k, l, how]) => { const g = G[k] || {}; return { k, l, how, rev: ((g.rev || {})[KEY[st.cur]] || {})[y], vol: (g.vol || {})[y] }; });
+  const mx = Math.max(1, ...rows.flatMap(r => [r.rev, r.vol]).filter(x => x != null).map(Math.abs));
+  const bar = (x, col) => x == null ? '<div class="gtrack"><span class="gna">not reported for both years</span></div>'
+    : `<div class="gtrack"><div class="gbar" style="${x >= 0 ? 'left:50%' : 'right:50%'};width:${Math.max(.5, Math.abs(x) / mx * 50)}%;background:var(${col})"></div></div>`;
+  let h = `<div class="growth"><h4>Revenue growth vs volume growth, ${a}–${y}</h4><p class="note">Percentage change over five years, in ${CUR[st.cur]}${st.cur === 'SDR' ? '' : ' (converted from SDR)'}. Both ${a} and ${y} must be reported. <span class="tag">derived</span></p>`;
+  h += rows.map(r => {
+    const unit = r.rev != null && r.vol != null && r.vol > -100 ? ((1 + r.rev / 100) / (1 + r.vol / 100) - 1) * 100 : null;
+    return `<div class="grow" title="${esc(r.l)}: ${esc(r.how)}"><span class="glbl">${r.l}</span>
+      <span class="gk">Revenue</span>${bar(r.rev, '--c-rev')}<span class="gv ${r.rev == null ? '' : r.rev >= 0 ? 'up' : 'dn'}">${gpct(r.rev)}</span>
+      <span class="gk">Volume</span>${bar(r.vol, '--c-net')}<span class="gv ${r.vol == null ? '' : r.vol >= 0 ? 'up' : 'dn'}">${gpct(r.vol)}</span>
+      <span class="gsum">${unit != null ? `Revenue per item <b>${gpct(unit)}</b>: ${Math.abs(r.rev - r.vol) < 0.05 ? 'revenue moved in line with volume.' : `revenue ${r.rev > r.vol ? 'outpaced' : 'lagged'} volume by ${Math.abs(r.rev - r.vol).toFixed(1)} points.`}` : ''}</span></div>`;
+  }).join('');
+  return h + '<p class="note">Letter post: items = domestic plus international dispatch (9.2, 9.3), revenue = operating revenue × letter-post share (6.1). Parcels and express: items = 10.1, 10.2, 10.4, 10.5, revenue = operating revenue × parcels and logistics share (6.2). A component marked "not applicable" in the workbook counts as none.</p></div>';
+}
+
 function tiles() {
   const y = st.y; let h = '';
   for (const [k, [t, col]] of Object.entries(SECS)) {
     if (st.sec !== 'all' && st.sec !== k) continue;
     const list = kpis.filter(i => secOf(i) === k);
     if (!list.length) continue;   // e.g. Staff, once its only card moved to National Post
-    h += `<section class="sec" style="--c:var(${col})"><div class="sech"><i></i><h3>${t}</h3><span>${k === 'whole-market' ? 'All licensed operators' : 'National Post'} · ${list.length} indicators</span></div><div class="grid">`;
+    h += `<section class="sec" style="--c:var(${col})"><div class="sech"><i></i><h3>${t}</h3><span>${k === 'whole-market' ? 'All licensed operators' : k === 'kpi' ? 'National Post · ratios derived from reported values' : 'National Post'} · ${list.length} indicators</span></div><div class="grid">`;
     h += list.map(i => {
       const c = i.number, L = latest(c, y), ch = change(c, y), fl = statusOf(c, y);
-      return `<button class="tile${c === st.sel ? ' sel' : ''}" data-c="${esc(c)}" title="${esc(c)} ${esc(i.display_name)} · click for the full trend" aria-label="${esc(i.display_name)}: ${L ? esc(fmt(c, L.v)) + ' in ' + L.y : 'no data'}"><span class="lbl">${esc(cardName(i))}</span><span class="yr${L && L.y !== y ? ' old' : ''}">${L ? L.y : 'n/a'}</span>
-      <span><span class="val">${L ? fmt(c, L.v) : '—'}</span><br><span class="unit">${L ? esc(unitOf(c)) : fl === 'NA' ? 'Not applicable' : 'No data reported'}</span></span>
+      return `<button class="tile${c === st.sel ? ' sel' : ''}" data-c="${esc(c)}" title="${esc(codeOf(i))} · click for the full trend" aria-label="${esc(i.display_name)}: ${L ? esc(fmt(c, L.v)) + ' in ' + L.y : 'no data'}"><span class="lbl">${esc(cardName(i))}</span><span class="yr${L && L.y !== y ? ' old' : ''}">${L ? L.y : 'n/a'}</span>
+      <span><span class="val">${L ? fmt(c, L.v) : '—'}</span><br><span class="unit">${L ? esc(unitOf(c)) : fl === 'NA' ? 'Not applicable' : 'No data reported'}${i.derived ? ' <span class="tag">derived</span>' : ''}</span></span>
       <span class="foot"><span class="chg ${ch ? ch.k : 'flat'}">${ch ? ch.t : ''}<small>${ch ? ch.vs : ''}</small></span>${spark(c, y, col)}</span></button>`;
     }).join('');
-    h += '</div></section>';
+    h += '</div>' + (k === 'kpi' ? growthPanel(y) : '') + '</section>';
   }
   $('tiles').innerHTML = h;
 }
@@ -153,6 +185,7 @@ let posToken = 0;
 async function position() {
   const c = st.sel, i = IND[c], y = st.y, el = $('pos'), token = ++posToken;
   let h = `<h2>Position</h2><p class="sub">${esc(i.display_name)}, ${y}. Click any tile to see its full trend and compare it here.</p>`;
+  if (i.derived) { el.innerHTML = h + `<p class="note">Derived KPI: ${esc(i.formula)}. Derived KPIs are not compared across countries here.</p>`; return; }
   if (i.map_eligible !== 'yes') { el.innerHTML = h + '<p class="note">This indicator is not compared across countries.</p>'; return; }
   const m = await loadMap(c); if (token !== posToken) return;
   const cc = isM(c) && st.cur === 'USD' ? 'USD' : 'SDR';
@@ -320,7 +353,7 @@ let tc = null;
 function openTrend(c) {
   tc = c; const i = IND[c], col = SECS[secOf(i)]?.[1] || '--c-net';
   $('trendh').textContent = i.display_name;
-  $('trendk').textContent = `${c} · ${i.source_scope.toLowerCase()} · ${isM(c) ? CUR[st.cur] + (st.cur !== 'SDR' ? ' (derived from SDR)' : '') : i.unit}`;
+  $('trendk').textContent = i.derived ? `Derived KPI · ${i.formula}${isM(c) ? ' · ' + CUR[st.cur] : ''}` : `${c} · ${i.source_scope.toLowerCase()} · ${isM(c) ? CUR[st.cur] + (st.cur !== 'SDR' ? ' (derived from SDR)' : '') : i.unit}`;
   const ys = SPAN.filter(y => v(c, y) != null), first = ys[0], last = ys[ys.length - 1];
   const L = latest(c, st.y), ch = change(c, st.y);
   const long = first != null && last > first ? (() => { const a = v(c, first), b = v(c, last); return a > 0 && i.unit !== '%' ? `${(b / a - 1) * 100 >= 0 ? '+' : '−'}${Math.abs((b / a - 1) * 100).toFixed(1)}%` : i.unit === '%' ? `${b - a >= 0 ? '+' : '−'}${Math.abs(b - a).toFixed(1)} pp` : '—'; })() : '—';
