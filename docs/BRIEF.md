@@ -9,7 +9,7 @@ The agreed design is the Morocco country profile mockup in `docs/reference/count
 ## 1. Non-negotiable rules
 
 1. **One data source only.** Every figure comes from `UPU Statistics 1999-2024 all countries all data 02.12.26.xlsx`. The site must not cite, link to or mention any other data source. (Map outlines are shapes, not data; see §6.4.)
-2. **The indicator register drives the site.** Display names, sections, units, formats, map and rank eligibility, and aggregation rules come from `indicator-registry_v20.csv`. Don't hard-code indicator names or sections in the front end.
+2. **The indicator register drives the site.** Display names, sections, units, formats, map and rank eligibility, and aggregation rules come from `indicator-registry_v20.1.csv`. Don't hard-code indicator names or sections in the front end.
 3. **Comparable currencies for comparisons.** Country pages can display financial values in SDR, local currency or USD. Ranks, maps, peer comparisons and regional or global aggregates follow the visitor's currency switch, but **only SDR or USD**. When local currency is selected, comparisons fall back to SDR, with a note, because local currencies can't be compared across countries. The order of countries is identical in SDR and USD, because one USD rate per year applies to every country. Ranks are computed once.
 4. **Derived values are labelled.** Anything computed rather than reported (converted currency amounts, revenue amounts by line, international totals and net balances, aggregates) is marked "derived" in the UI and explained in the About page.
 5. **Gaps stay gaps.** Never interpolate, carry forward or estimate a missing value. Show "no data" or "not applicable" exactly as the workbook flags it.
@@ -65,7 +65,7 @@ postalsector/
 ├── docs/BRIEF.md                    (this file)
 ├── data/
 │   ├── raw/UPU_Statistics_1999-2024_all_countries_all_data_02.12.26.xlsx
-│   └── registry/indicator-registry_v20.csv
+│   └── registry/indicator-registry_v20.1.csv
 ├── pipeline/                        Python package: workbook → JSON + HTML shells
 │   ├── load.py   normalise.py   currency.py   derive.py   aggregate.py   validate.py   build.py
 │   └── tests/
@@ -263,6 +263,6 @@ A new UPU release means: replace the file in `data/raw/`, update the source name
 | `country-profile-mockup.html` | **The agreed design** (with flag and linked chips). Self-contained, with real Morocco data. Open it in a browser. |
 | `mockup-template.html` | The same page before data was inlined: readable CSS and JS to port |
 | `mockup-gen.py`, `mockup-map.py` | The throwaway scripts that built the mockup's data and map paths. Use them for reference only (they have hard-coded paths). |
-| `indicator-registry_v20.csv` | The register: copy it to `data/registry/` |
+| `indicator-registry_v20.1.csv` | The register: copy it to `data/registry/` |
 | `UPU_Statistics_1999-2024_all_countries_all_data_02.12.26.xlsx` | The workbook: copy it to `data/raw/` |
 | `style-reference-*.png` | The style references that inspired the mockup |

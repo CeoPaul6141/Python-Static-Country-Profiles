@@ -50,6 +50,10 @@ def render_pages(dist: Path, directory: list[dict], meta: dict, chrome, missing_
                                           "What customers pay National Posts for: each country's largest source of "
                                           "operating revenue, and how the mix changes over time.",
                                           NEEDS_CONTENT, "needs.js"))
+    _write(dist, "highlights/", _page(chrome, meta, "highlights/", "Yearly highlights · Postal Intelligence Portal",
+                                      "Winners and losers in the postal sector over five years: competition, revenue, "
+                                      "volumes, productivity and international mail, worldwide and by region.",
+                                      HIGHLIGHTS_CONTENT, "highlights.js"))
     _write(dist, "indicators/", _page(chrome, meta, "indicators/", "Indicators · Postal Intelligence Portal",
                                       f"The {len(inds)} postal indicators on this site, with units and coverage.",
                                       indicators_content(inds, meta)))
@@ -72,7 +76,7 @@ def not_found(dist: Path, meta: dict, chrome) -> None:
 
 def seo_files(dist: Path, directory: list[dict], meta: dict) -> None:
     base = f"https://{meta.get('domain', 'postalsector.com')}/"
-    paths = ["", "countries/", "map/", "customer-needs/", "indicators/", "about/"] + [f"countries/{c['slug']}/" for c in directory]
+    paths = ["", "countries/", "map/", "customer-needs/", "highlights/", "indicators/", "about/"] + [f"countries/{c['slug']}/" for c in directory]
     urls = "".join(f"<url><loc>{base}{p}</loc><lastmod>{meta['built'][:10]}</lastmod></url>" for p in paths)
     (dist / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
                                       f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n')
@@ -133,6 +137,14 @@ NEEDS_CONTENT = """<section class="hero"><h1>Customer needs</h1><p class="sub">W
   <p class="note">Revenue mix: the simple average of the shares of the countries that reported all four shares that year, each country counting once. Countries by largest source: how many countries had each line as their largest. Both are derived and cover reporting countries only; the number of countries changes from year to year.</p>
 </section>
 <div class="tip" id="tip" role="tooltip"></div>"""
+HIGHLIGHTS_CONTENT = """<section class="hero"><h1>Yearly highlights</h1><p class="sub" id="hlsub">Winners and losers over five years.</p></section>
+<div class="toolbar">
+  <label class="seg"><span class="sr">Year</span><select id="yr" aria-label="Year"></select></label>
+  <label class="seg"><select id="grp" aria-label="Region"></select></label>
+  <div class="seg" id="cur"></div>
+</div>
+<div id="hl"><p class="loading">Loading…</p></div>
+<noscript><p class="note">This page needs JavaScript to draw its charts.</p></noscript>"""
 
 
 def _cov_bars(cov: dict, total: int) -> str:
@@ -170,6 +182,8 @@ def about_content(meta: dict, inds: list[dict]) -> str:
 <h2>What is covered</h2>
 <ul><li>{meta['countries']} countries and territories, {meta['years'][0]}–{meta['years'][1]}, {meta['observations']:,} reported values.</li>
 <li>{len(inds)} indicators, listed on the <a href="{{{{root}}}}indicators/">indicators page</a>. Most describe the designated operator; the "Whole postal market" indicators cover all licensed operators.</li></ul>
+<h2>GDP growth</h2>
+<p>Comparisons with economic growth use GDP growth (annual %) from the World Bank's World Development Indicators (NY.GDP.MKTP.KD.ZG, licensed CC BY 4.0), which the workbook carries in its DIM_GDP_WB sheet. It is the only figure on this site that does not come from the UPU, and it is credited wherever it appears. Countries and years without a World Bank value are left blank.</p>
 <h2>Gaps and status codes</h2>
 <p>A missing year stays missing. Nothing is estimated, interpolated or carried forward. Where the workbook marks a value as <i>no data</i> (ND) or <i>not applicable</i> (NA), the site shows that label. Notes attached to a value in the workbook are shown beside it.</p>
 <h2>Change and trends</h2>
@@ -183,6 +197,8 @@ def about_content(meta: dict, inds: list[dict]) -> str:
 <p>Ranks, maps and comparisons use SDR, US dollars or euros, never local currencies. Because one rate applies to every country in a given year, the order of countries is the same in all three.</p>
 <h2>Derived values</h2>
 <p>Some values are calculated from reported ones and are labelled as derived: converted currency amounts; revenue by line of business (operating revenue × reported share); international exports, imports and net balance (summing the flows that are reported; net balance only where exports and imports cover the same products); totals for groups of countries; and, on the <a href="{{{{root}}}}customer-needs/">Customer needs</a> page, each country's largest source of revenue (from the shares in 6.1–6.4 as reported, shown only where all four are reported or one is over 50%), the change in a share in percentage points, and the average mix of reporting countries.</p>
+<h2>Yearly highlights</h2>
+<p>The <a href="{{{{root}}}}highlights/">yearly highlights</a> rank countries over the five years to a chosen year. A country appears in a chart only if it reported every figure behind that chart in each of the six years; nothing is filled in. Revenue growth uses operating revenue (5.1). Volume counts the National Post's domestic items plus international dispatch for letters, parcels and express, using only the products reported in all six years. Productivity is that volume divided by total staff (3.1). Exports are international dispatch and imports international receipt. Market competition uses the number of licensed, authorised or declared operators (2.1), reported from 2015. Revenue vs GDP subtracts real GDP growth over the same five years from revenue growth, in percentage points. Revenue growth is nominal and GDP growth is inflation-adjusted; the GDP figures are described under GDP growth above. Large swings can reflect a change in how a country reports, so check a country's own page before quoting a figure.</p>
 <p>The <b>KPIs</b> section of each country page holds ratios derived from reported values: revenue and items per post office and per employee, revenue per inhabitant, parcels and express items per inhabitant, operating margin, revenue per letter-post item and per parcel or express item, and parcel lockers per 100,000 inhabitants. Items count letters, parcels and express items, domestic plus international dispatch. A ratio is shown for a year only when every value it needs is reported for that year; a component the workbook marks "not applicable" counts as none. The five-year revenue growth versus volume growth compares the selected year with exactly five years earlier, and needs both years reported. Revenue by product is operating revenue × the reported share (letter post 6.1; parcels and logistics 6.2). Each tile's tooltip gives its formula.</p>
 <h2>Ranks and totals</h2>
 <p>Ranks count only the countries that reported an indicator that year, largest first. Totals for regions, UPU groups and the world add up reporting countries only and say how many reported. They are not estimates for countries that did not report.</p>
