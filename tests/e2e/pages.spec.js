@@ -139,13 +139,13 @@ test('country tables are colour coded by region', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('yearly highlights: winners and losers, region filter, no GDP', async ({ page }) => {
+test('yearly highlights: winners and losers, region filter, GDP', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('highlights/');
   await expect(page.locator('#yr')).toHaveValue('2024');
   await expect(page.locator('.hl h2', { hasText: 'Regions at a glance' })).toBeVisible();
-  await expect(page.locator('.hlfig svg')).toHaveCount(10);
-  await expect(page.locator('.hl', { hasText: 'Revenue growth vs GDP growth' })).toContainText('does not report GDP');
+  await expect(page.locator('.hlfig svg')).toHaveCount(12);
+  await expect(page.locator('.hl', { hasText: 'Revenue growth vs GDP growth' })).toContainText('World Bank');
   await page.selectOption('#grp', 'Africa');
   expect(page.url()).toContain('r=Africa');
   await expect(page.locator('.hl h2', { hasText: 'Regions at a glance' })).toHaveCount(0);

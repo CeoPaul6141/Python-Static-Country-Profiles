@@ -37,6 +37,12 @@ function rows(key, data, y) {
     if (ra == null || rb == null) return [];
     return list.map(([iso, s, e]) => { const g = growth(s * ra, e * rb); return g == null ? null : { iso, v: g, label: pctTxt(g), title: `${name([iso])}: ${st.cur} ${comp(s * ra)} in ${a}, ${st.cur} ${comp(e * rb)} in ${y}` }; }).filter(Boolean);
   }
+  if (key === 'gdp') {
+    const ra = rateFor(META, st.cur, String(a)), rb = rateFor(META, st.cur, String(y));
+    if (ra == null || rb == null) return [];
+    return list.map(([iso, s, e, gd]) => { const g = growth(s * ra, e * rb); if (g == null) return null; const gap = g - gd;
+      return { iso, v: gap, label: sign(gap) + Math.abs(gap).toFixed(1) + ' pp', title: `${name([iso])}: revenue ${pctTxt(g)} (${st.cur}), GDP ${pctTxt(gd)} (World Bank, real), ${a}–${y}` }; }).filter(Boolean);
+  }
   if (key === 'volume') return list.map(([iso, s, e, cs]) => { const g = growth(s, e); return { iso, v: g, label: pctTxt(g), title: `${name([iso])}: ${comp(s)} items in ${a}, ${comp(e)} in ${y} (${compsTxt(cs)})`, partial: cs.length < 6 }; });
   if (key === 'productivity') return list.map(([iso, vs, ve, ss, se, cs]) => { const pa = vs / ss, pb = ve / se, g = growth(pa, pb); return { iso, v: g, label: pctTxt(g), title: `${name([iso])}: ${comp(pa)} items per staff in ${a}, ${comp(pb)} in ${y} (${compsTxt(cs)})`, partial: cs.length < 6 }; });
   return list.map(([iso, s, e, cs]) => { const g = growth(s, e); return { iso, v: e, label: comp(e), title: `${name([iso])}: ${comp(e)} items in ${y}${g != null ? `, ${pctTxt(g)} since ${a}` : ''} (${compsTxt(cs)})`, partial: cs.length < 3 }; });
@@ -79,7 +85,7 @@ const ro = new ResizeObserver(es => es.forEach(e => e.target._draw?.()));
 const ORDER = ['competition', 'revenue', 'gdp', 'volume', 'productivity', 'trade'];
 function card(key, data, y) {
   const a = y - SPAN, reg = st.g ? ` in ${st.g}` : '';
-  if (key === 'gdp') return `<section class="panel hl"><h2>Revenue growth vs GDP growth</h2><p class="sub">Not shown: the UPU Postal Statistics workbook does not report GDP, and this site uses no other source.</p></section>`;
+  if (key === 'gdp' && !IDX.gdp_available) return `<section class="panel hl"><h2>Revenue growth vs GDP growth</h2><p class="sub">Not shown: this workbook has no GDP table.</p></section>`;
   if (key === 'trade') {
     const top = k => { const l = rows(k, data, y).map(r => ({ ...r, kind: 'level' })).sort((p, q) => q.v - p.v); return { top: l.slice(0, 10), n: l.length }; };
     const ex = top('exports'), im = top('imports');
@@ -93,10 +99,11 @@ function card(key, data, y) {
   }
   const d = DEF[key], sp = split(rows(key, data, y)), all = [...sp.top, ...sp.bottom].map(r => r.v);
   const dom = [Math.min(0, ...all), Math.max(0, ...all)];
-  const what = key === 'competition' ? (st.comp === 'change' ? `Change in the number of operators, ${a}–${y}` : `Number of operators in ${y}`) : `Change ${a}–${y}`;
+  const what = key === 'gdp' ? `In percentage points, ${a}–${y}: above zero means revenue grew faster than the economy` : key === 'competition' ? (st.comp === 'change' ? `Change in the number of operators, ${a}–${y}` : `Number of operators in ${y}`) : `Change ${a}–${y}`;
   const extra = {
     competition: `<div class="seg" style="margin:4px 0 8px"><label>Rank by</label>${[['change', `Change since ${a}`], ['level', `Number in ${y}`]].map(([k, l]) => `<button data-comp="${k}" class="${k === st.comp ? 'on' : ''}" aria-pressed="${k === st.comp}">${l}</button>`).join('')}</div>`,
     revenue: `<p class="note" style="margin:0 0 8px">In ${st.cur}${st.cur !== 'SDR' ? ', converted from SDR with the workbook rate of each year (derived)' : ''}. The order is the same in SDR, USD and EUR; the percentages differ by the change in the exchange rate.</p>`,
+    gdp: `<p class="note" style="margin:0 0 8px">Revenue growth in ${st.cur}${st.cur !== 'SDR' ? ' (converted from SDR, derived)' : ''}, which is nominal; GDP growth is real (inflation-adjusted). Hover a bar for both numbers.</p>`,
     volume: '', productivity: '',
   }[key];
   const why = key === 'competition' && !sp.n ? `<p class="note">Indicator 2.1 is reported from 2015, so the first year with five years of data is 2020.</p>` : '';

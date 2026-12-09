@@ -206,13 +206,13 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
     for num, d in rankings.items():
         dump(data / "rankings" / f"{num}.json", d)
     dump(data / "aggregates.json", {k: dict(v) for k, v in aggregates.items()})
-    hl = highlights.build(tidy.values, isos, config.FIRST_YEAR, config.LAST_YEAR)
+    hl = highlights.build(tidy.values, isos, config.FIRST_YEAR, config.LAST_YEAR, wb.gdp_growth)
     for y, per in hl.items():
         dump(data / "highlights" / f"{y}.json",
              {k: [[x if isinstance(x, (str, list)) else r(x) for x in row] for row in rows] for k, rows in per.items()})
     dump(data / "highlights" / "index.json", {
         "span": highlights.SPAN, "years": sorted(hl),
-        "definitions": highlights.DEFINITIONS,
+        "definitions": highlights.DEFINITIONS, "gdp_available": bool(wb.gdp_growth),
         "counts": {str(y): {k: len(v) for k, v in per.items()} for y, per in hl.items()}})
     meta = {
         "site": config.SITE_NAME, "domain": config.DOMAIN,

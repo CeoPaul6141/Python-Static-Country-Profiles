@@ -20,6 +20,9 @@ DEFINITIONS = {
                     "measure": "Change in the number of licensed, authorised or declared operators (2.1)"},
     "revenue": {"title": "Revenue growth", "inputs": [REVENUE],
                 "measure": "Percentage change in the National Post's operating revenue (5.1)"},
+    "gdp": {"title": "Revenue growth vs GDP growth", "inputs": [REVENUE, "GDP"],
+            "measure": "Operating revenue growth (5.1) minus real GDP growth (World Bank, NY.GDP.MKTP.KD.ZG, "
+                       "from the workbook's DIM_GDP_WB table, five annual rates compounded)"},
     "volume": {"title": "National Post volume growth", "inputs": list(VOLUME),
                "measure": "Percentage change in items handled: domestic plus international dispatch, "
                           "letters (9.2, 9.3), parcels (10.4, 10.5) and express (10.1, 10.2)"},
@@ -46,10 +49,22 @@ def _total(vals: dict, comps: list[str], y: int) -> float:
     return sum(vals[n][y] for n in comps)
 
 
-def country_metrics(vals: dict, year: int) -> dict[str, list]:
+def gdp_growth(annual: dict[int, float], year: int) -> float | None:
+    """Real GDP growth (%) from Y-5 to Y, compounding the five annual rates Y-4..Y. None on any gap."""
+    rates = [annual.get(y) for y in range(year - SPAN + 1, year + 1)]
+    if any(g is None for g in rates):
+        return None
+    f = 1.0
+    for g in rates:
+        f *= 1 + g / 100
+    return (f - 1) * 100
+
+
+def country_metrics(vals: dict, year: int, gdp: dict[int, float] | None = None) -> dict[str, list]:
     """One country's highlight rows for `year`; a metric is absent when the country does not qualify.
 
-    Rows are [start, end] or [start, end, components]; productivity is
+    Rows are [start, end] or [start, end, components]; gdp is [revenue_start, revenue_end, gdp_growth_%];
+    productivity is
     [volume_start, volume_end, staff_start, staff_end, components] so groups can be re-aggregated.
     """
     win = range(year - SPAN, year + 1)
@@ -59,6 +74,10 @@ def country_metrics(vals: dict, year: int) -> dict[str, list]:
         s = vals.get(num, {})
         if _complete(s, win):
             out[key] = [s[a], s[b]]
+    if "revenue" in out and gdp:
+        g = gdp_growth(gdp, year)
+        if g is not None:
+            out["gdp"] = [*out["revenue"], g]
     vol = _components(vals, VOLUME, win)
     if "9.2" in vol:   # domestic letters are the base of every volume total
         va, vb = _total(vals, vol, a), _total(vals, vol, b)
@@ -74,13 +93,14 @@ def country_metrics(vals: dict, year: int) -> dict[str, list]:
     return out
 
 
-def build(values: dict[str, dict], isos: list[str], first: int, last: int) -> dict[int, dict]:
+def build(values: dict[str, dict], isos: list[str], first: int, last: int,
+          gdp: dict[str, dict[int, float]] | None = None) -> dict[int, dict]:
     """{year: {metric: [[iso, ...row], ...]}} for every year with a full five-year window."""
     out: dict[int, dict] = {}
     for y in range(first + SPAN, last + 1):
         per: dict[str, list] = {k: [] for k in DEFINITIONS}
         for iso in isos:
-            for k, row in country_metrics(values[iso], y).items():
+            for k, row in country_metrics(values[iso], y, (gdp or {}).get(iso)).items():
                 per[k].append([iso, *row])
         out[y] = per
     return out
