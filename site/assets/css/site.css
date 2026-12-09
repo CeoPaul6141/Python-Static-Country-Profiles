@@ -182,3 +182,24 @@ tr[data-rg]>:first-child{box-shadow:inset 4px 0 0 var(--rg);padding-left:12px}
 .rglegend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--mute);margin:6px 0 10px}
 .rglegend span{display:inline-flex;align-items:center;gap:6px}.rglegend b{font-weight:600;color:var(--ink);font-size:11px;letter-spacing:.03em}
 .peer[data-rg]>span:first-child{box-shadow:inset 3px 0 0 var(--rg);padding-left:8px}
+/* Customer needs page */
+.grpsel{font:inherit;font-size:16px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);min-height:44px;width:100%;margin:6px 0 10px}
+.toolbar .play{border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:999px;padding:8px 16px;font-size:14px;min-height:44px}
+.toolbar .lab{font-size:12.5px;color:var(--mute);margin-right:6px}
+.needk{grid-template-columns:repeat(4,minmax(0,1fr))}
+.needk div{min-width:0}.needk div:nth-child(n+2){border-left:1px solid var(--line)}
+.needk span b{font-weight:600}.needk p.note{grid-column:1/-1;margin:0}
+.needk .dot,#list .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+.mixbar{display:flex;width:100%;min-width:70px;height:12px;border-radius:3px;overflow:hidden;background:var(--nodata)}
+.mixbar i{display:block;height:100%;flex:none}
+.bigmap path.sw{stroke:var(--ink);stroke-width:1.2}
+.legend .swk{background:var(--card);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.needtrend{margin-top:16px}
+.needcharts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.needcharts figure{margin:0}.needcharts figcaption{font-size:13px;font-weight:600;margin-bottom:6px}
+.needcharts .fig{min-height:240px}.needcharts rect[data-y]{cursor:pointer}
+@media(max-width:900px){.needk{grid-template-columns:repeat(2,minmax(0,1fr))}.needk div:nth-child(3){border-left:0}.needk div:nth-child(n+3){border-top:1px solid var(--line)}.needcharts{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.needk{grid-template-columns:minmax(0,1fr)}.needk div:nth-child(n+2){border-left:0;border-top:1px solid var(--line)}}
+#list .flag.blk{display:block;margin-left:28px}
+:root{--part:light-dark(#b9b2a4,#4a5470)}
+#list td:nth-child(2){white-space:nowrap}

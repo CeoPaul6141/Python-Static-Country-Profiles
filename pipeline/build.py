@@ -11,7 +11,7 @@ from collections import defaultdict
 
 from . import aggregate as agg
 from .aggregate import main_region
-from . import config, currency, derive
+from . import config, currency, derive, mix
 from .load import load_registry, load_workbook
 from .normalise import BuildError, normalise
 from .site import render
@@ -214,6 +214,20 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
     dump(data / "kpis.json", [{"id": k, "label": lab, "unit": unit, "format": f, "money": m, "formula": fx}
                               for k, lab, unit, f, m, fx in derive.KPI_DEFS])
     dump(data / "aggregates.json", {k: dict(v) for k, v in aggregates.items()})
+    # Customer needs page: revenue mix and largest source per country (derived from 6.1-6.4).
+    rm = mix.revenue_mix({i: tidy.values[i] for i in isos}, YEARS, lambda i: main_region(dim[i].get("region")))
+    rm["countries"] = {y: {i: [r(v) if v is not None else None for v in row[:4]] + [row[4]] for i, row in d.items()}
+                       for y, d in rm["countries"].items()}
+    rm["groups"] = {g: {y: {"shares": [round(v, 2) for v in m["shares"]], "n": m["n"]} for y, m in d.items()}
+                    for g, d in rm["groups"].items()}
+    # Keep the workbook's ND / NA codes for countries with no share reported that year.
+    rm["status"] = {}
+    for y in YEARS:
+        st = {i: tidy.status[i]["6.1"][y] for i in isos
+              if y in tidy.status.get(i, {}).get("6.1", {}) and i not in rm["countries"].get(str(y), {})}
+        if st:
+            rm["status"][str(y)] = st
+    dump(data / "revenue-mix.json", rm)
     meta = {
         "site": config.SITE_NAME, "domain": config.DOMAIN,
         "source": {"label": config.SOURCE_LABEL, "file": config.SOURCE_FILE.name, "date": config.SOURCE_DATE},
