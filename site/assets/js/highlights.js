@@ -112,7 +112,7 @@ function card(key, data, y) {
 <p class="sub">${esc(d.measure)}. ${what}. ${sp.n} countries${esc(reg)} reported it in every year ${a}–${y}.</p>${extra}${why}
 ${sp.n ? `<div class="hlcols"><div><h3>Top ${sp.top.length}: winners</h3><div class="hlfig" data-k="${key}-top"></div></div>
 <div><h3>Bottom ${sp.bottom.length}: losers</h3>${sp.bottom.length ? `<div class="hlfig" data-k="${key}-bot"></div>` : empty()}</div></div>` : (why ? '' : empty())}
-<p class="note">Derived from reported values.${star}</p></section>`, figs: { [key + '-top']: [sp.top, dom], [key + '-bot']: [sp.bottom, dom] } };
+<p class="note">Derived from reported values.${key === 'gdp' ? ' GDP growth: World Bank (annual GDP growth, NY.GDP.MKTP.KD.ZG), as included in the workbook.' : ''}${star}</p></section>`, figs: { [key + '-top']: [sp.top, dom], [key + '-bot']: [sp.bottom, dom] } };
 }
 const empty = () => '<p class="note">No country qualifies for this year and region.</p>';
 
