@@ -14,9 +14,9 @@ TEMPLATES = SITE / "templates"
 VENDOR = SITE / "vendor"
 
 # (label, path). Pages not built yet are shown in the navigation as disabled.
-NAV = [("Global", ""), ("Countries", "countries/"), ("Map", "map/"), ("Highlights", "highlights/"), ("Compare", "compare/"),
-       ("Indicators", "indicators/"), ("About the data", "about/")]
-BUILT = {"", "countries/", "map/", "highlights/", "indicators/", "about/"}
+NAV = [("Global", ""), ("Countries", "countries/"), ("Map", "map/"), ("Highlights", "highlights/"),
+       ("Customer needs", "customer-needs/"), ("Compare", "compare/"), ("Indicators", "indicators/"), ("About the data", "about/")]
+BUILT = {"", "countries/", "map/", "highlights/", "customer-needs/", "indicators/", "about/"}
 
 
 def _tpl(name: str) -> str:

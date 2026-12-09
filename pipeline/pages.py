@@ -46,6 +46,10 @@ def render_pages(dist: Path, directory: list[dict], meta: dict, chrome, missing_
     _write(dist, "map/", _page(chrome, meta, "map/", "World map · Postal Intelligence Portal",
                                "Map and ranking of postal indicators across countries, by year.",
                                MAP_CONTENT, "map.js"))
+    _write(dist, "customer-needs/", _page(chrome, meta, "customer-needs/", "Customer needs · Postal Intelligence Portal",
+                                          "What customers pay National Posts for: each country's largest source of "
+                                          "operating revenue, and how the mix changes over time.",
+                                          NEEDS_CONTENT, "needs.js"))
     _write(dist, "highlights/", _page(chrome, meta, "highlights/", "Yearly highlights · Postal Intelligence Portal",
                                       "Winners and losers in the postal sector over five years: competition, revenue, "
                                       "volumes, productivity and international mail, worldwide and by region.",
@@ -72,7 +76,7 @@ def not_found(dist: Path, meta: dict, chrome) -> None:
 
 def seo_files(dist: Path, directory: list[dict], meta: dict) -> None:
     base = f"https://{meta.get('domain', 'postalsector.com')}/"
-    paths = ["", "countries/", "map/", "highlights/", "indicators/", "about/"] + [f"countries/{c['slug']}/" for c in directory]
+    paths = ["", "countries/", "map/", "customer-needs/", "highlights/", "indicators/", "about/"] + [f"countries/{c['slug']}/" for c in directory]
     urls = "".join(f"<url><loc>{base}{p}</loc><lastmod>{meta['built'][:10]}</lastmod></url>" for p in paths)
     (dist / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n'
                                       f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n')
@@ -106,6 +110,33 @@ MAP_CONTENT = """<section class="hero"><h1>World map</h1><p class="sub">Click a 
 <div class="tip" id="tip" role="tooltip"></div>"""
 
 
+NEEDS_CONTENT = """<section class="hero"><h1>Customer needs</h1><p class="sub">What customers pay the National Post for: each country's largest source of operating revenue (letter post, parcels and logistics, postal financial services or other products), from the shares in indicators 6.1–6.4. Pick a year, press play to watch the mix change, or compare two years.</p></section>
+<div class="toolbar">
+  <label class="seg"><select id="yr" aria-label="Year"></select></label>
+  <button type="button" class="play" id="play" aria-pressed="false">▶ Play</button>
+  <div class="seg" id="view"></div>
+  <label class="seg" id="basew"><span class="lab">compared with</span><select id="base" aria-label="Compare with year"></select></label>
+  <div class="seg" id="line"></div>
+</div>
+<div class="kpis needk" id="counts"></div>
+<div class="maplayout">
+  <section class="panel"><h2 id="mtitle">Loading…</h2><p class="sub" id="msub"></p>
+    <svg class="bigmap" id="map" role="img"></svg><div class="legend" id="legend"></div>
+    <p class="note" id="mnote"></p></section>
+  <section class="panel"><h2>Countries</h2>
+    <select id="grp" aria-label="Filter the list by region" class="grpsel"></select><div id="rglg"></div>
+    <div class="ranked"><table id="list"></table></div><p class="note" id="lnote"></p></section>
+</div>
+<section class="panel needtrend"><h2>How the mix is shifting</h2>
+  <p class="sub" id="tsub"></p>
+  <div class="needcharts">
+    <figure><figcaption>Revenue mix of the average country (derived)</figcaption><div class="fig" id="mixfig"></div></figure>
+    <figure><figcaption>Countries by largest revenue source</figcaption><div class="fig" id="cntfig"></div></figure>
+  </div>
+  <div class="legend" id="tlegend"></div>
+  <p class="note">Revenue mix: the simple average of the shares of the countries that reported all four shares that year, each country counting once. Countries by largest source: how many countries had each line as their largest. Both are derived and cover reporting countries only; the number of countries changes from year to year.</p>
+</section>
+<div class="tip" id="tip" role="tooltip"></div>"""
 HIGHLIGHTS_CONTENT = """<section class="hero"><h1>Yearly highlights</h1><p class="sub" id="hlsub">Winners and losers over five years.</p></section>
 <div class="toolbar">
   <label class="seg"><span class="sr">Year</span><select id="yr" aria-label="Year"></select></label>
@@ -165,7 +196,7 @@ def about_content(meta: dict, inds: list[dict]) -> str:
 <li><b>Euros</b> (world map and countries pages) = SDR × the euro rate per SDR for the same year. That rate is the one reported in common by the euro administrations in the workbook (at least five of them reporting the same indicator 1.5). Euro values start in {e(str(eur_first))}; earlier years have no euro value, because most of these countries still reported in their former currencies.</li></ul>
 <p>Ranks, maps and comparisons use SDR, US dollars or euros, never local currencies. Because one rate applies to every country in a given year, the order of countries is the same in all three.</p>
 <h2>Derived values</h2>
-<p>Some values are calculated from reported ones and are labelled as derived: converted currency amounts; revenue by line of business (operating revenue × reported share); international exports, imports and net balance (summing the flows that are reported; net balance only where exports and imports cover the same products); and totals for groups of countries.</p>
+<p>Some values are calculated from reported ones and are labelled as derived: converted currency amounts; revenue by line of business (operating revenue × reported share); international exports, imports and net balance (summing the flows that are reported; net balance only where exports and imports cover the same products); totals for groups of countries; and, on the <a href="{{{{root}}}}customer-needs/">Customer needs</a> page, each country's largest source of revenue (from the shares in 6.1–6.4 as reported, shown only where all four are reported or one is over 50%), the change in a share in percentage points, and the average mix of reporting countries.</p>
 <h2>Yearly highlights</h2>
 <p>The <a href="{{{{root}}}}highlights/">yearly highlights</a> rank countries over the five years to a chosen year. A country appears in a chart only if it reported every figure behind that chart in each of the six years; nothing is filled in. Revenue growth uses operating revenue (5.1). Volume counts the National Post's domestic items plus international dispatch for letters, parcels and express, using only the products reported in all six years. Productivity is that volume divided by total staff (3.1). Exports are international dispatch and imports international receipt. Market competition uses the number of licensed, authorised or declared operators (2.1), reported from 2015. Revenue vs GDP subtracts real GDP growth over the same five years from revenue growth, in percentage points. Revenue growth is nominal and GDP growth is inflation-adjusted; the GDP figures are described under GDP growth above. Large swings can reflect a change in how a country reports, so check a country's own page before quoting a figure.</p>
 <p>The <b>KPIs</b> section of each country page holds ratios derived from reported values: revenue and items per post office and per employee, revenue per inhabitant, parcels and express items per inhabitant, operating margin, revenue per letter-post item and per parcel or express item, and parcel lockers per 100,000 inhabitants. Items count letters, parcels and express items, domestic plus international dispatch. A ratio is shown for a year only when every value it needs is reported for that year; a component the workbook marks "not applicable" counts as none. The five-year revenue growth versus volume growth compares the selected year with exactly five years earlier, and needs both years reported. Revenue by product is operating revenue × the reported share (letter post 6.1; parcels and logistics 6.2). Each tile's tooltip gives its formula.</p>
