@@ -123,3 +123,30 @@ def test_gdp_growth_from_workbook_sheet(model, dist):
     assert all(1999 <= int(y) <= 2024 for v in g["values"].values() for y in v)
     raw = wb.gdp["values"]["MAR"]
     assert g["values"]["MAR"] == {str(y): round(v, 3) for y, v in raw.items() if 1999 <= y <= 2024}
+
+
+def test_kpi_volume_needs_every_component_or_na():
+    vals = {"9.2": {2020: 10}, "9.3": {2020: 2}}
+    assert derive.item_total(vals, {}, derive.LETTERS, 2020) == 12
+    assert derive.item_total({"9.2": {2020: 10}}, {}, derive.LETTERS, 2020) is None
+    assert derive.item_total({"9.2": {2020: 10}}, {"9.3": {2020: "NA"}}, derive.LETTERS, 2020) == 10
+    assert derive.item_total({"9.2": {2020: 10}}, {"9.3": {2020: "ND"}}, derive.LETTERS, 2020) is None
+
+
+def test_growth_needs_both_ends():
+    assert derive.growth({2019: 100, 2024: 150}, 2024) == pytest.approx(50)
+    assert derive.growth({2018: 100, 2024: 150}, 2024) is None
+
+
+def test_morocco_kpis(mar):
+    k, s = mar["derived"]["kpis"], mar["series"]
+    rev = s["5.1"]["sdr"]["2024"]
+    assert k["k.rev_po"]["sdr"]["2024"] == pytest.approx(rev / s["4.1"]["2024"], rel=1e-6)
+    assert k["k.rev_emp"]["usd"]["2024"] == pytest.approx(s["5.1"]["usd"]["2024"] / s["3.1"]["2024"], rel=1e-6)
+    items = sum(s[n]["2024"] for n in ("9.2", "9.3", "10.1", "10.2", "10.4", "10.5"))
+    assert k["k.vol_po"]["2024"] == pytest.approx(items / s["4.1"]["2024"], rel=1e-6)
+    # No KPI where a component is missing: Morocco has no domestic letters for 2008-2014.
+    assert not any(str(y) in k["k.vol_po"] for y in range(2008, 2015))
+    g = mar["derived"]["growth"]["letters"]
+    assert g["vol"]["2024"] == pytest.approx(((s["9.2"]["2024"] + s["9.3"]["2024"]) /
+                                              (s["9.2"]["2019"] + s["9.3"]["2019"]) - 1) * 100, rel=1e-4)

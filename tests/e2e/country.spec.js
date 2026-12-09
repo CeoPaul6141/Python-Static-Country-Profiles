@@ -32,6 +32,12 @@ test('Morocco profile matches the agreed mockup values', async ({ page }) => {
   await page.click('button[data-cur="USD"]');
   await expect(page.locator('#pos .peer.me')).toContainText('USD 644.30m');
 
+  // KPI section: items per inhabitant moved there; derived ratios are labelled.
+  await expect(page.locator('.tile[data-c="9.1"]')).toBeVisible();
+  await expect(page.locator('.tile[data-c="k.rev_po"] .val')).toHaveText('USD 65,029');
+  await expect(page.locator('.tile[data-c="k.rev_po"] .tag')).toHaveText('derived');
+  await expect(page.locator('.growth .grow')).toHaveCount(2);
+
   // Year switch updates tiles and the URL.
   await page.selectOption('#ysel', '2022');
   await expect(page.locator('.tile[data-c="9.2"] .val')).toHaveText('100.02m');
@@ -83,9 +89,9 @@ test('volume trend starts in 2015 and shows growth in percent', async ({ page })
 
 test('sections, years, context bar and partial flows', async ({ page }) => {
   await page.goto('countries/morocco/');
-  await expect(page.locator('#tiles .sech h3')).toHaveCount(7);
+  await expect(page.locator('#tiles .sech h3')).toHaveCount(8);
   const heads = await page.locator('#tiles .sech h3').allTextContents();
-  expect(heads).toEqual(['Whole postal market', 'National Post', 'Revenue', 'Network', 'Access and delivery', 'Mail volumes', 'Staff']);
+  expect(heads).toEqual(['Whole postal market', 'National Post', 'KPIs', 'Revenue', 'Network', 'Access and delivery', 'Mail volumes', 'Staff']);
   // Registry v20.1 puts 3.4 (FTE) back in Staff as a key card.
   await expect(page.locator('#tiles .sec').last().locator('.tile')).toHaveCount(1);
   // National Post cards in Paul's order; international flow cards are gone (the flows section covers them).
