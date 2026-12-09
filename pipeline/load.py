@@ -31,7 +31,7 @@ class Workbook:
     stacked_rows: int | None
     sheet_rows: dict[str, int] = field(default_factory=dict)
     short_names: dict[str, str] = field(default_factory=dict)   # DIM_INDICATOR 'Display', keyed by indicator code
-    gdp_growth: dict[str, dict[int, float]] = field(default_factory=dict)   # DIM_GDP_WB: ISO3 -> year -> real GDP growth %
+    gdp: dict | None = None   # DIM_GDP_WB: {"name", "code", "values": {iso3: {year: value}}}; None if the sheet is absent
 
 
 def indicator_number(code: str) -> str:
@@ -114,32 +114,23 @@ def load_workbook(path: Path = config.SOURCE_FILE) -> Workbook:
             for r in rs:
                 if r and len(r) > max(ci, di) and r[ci] and r[di]:
                     short_names[str(r[ci]).strip()] = str(r[di]).strip()
-    gdp_growth = read_gdp(wb)
+    gdp = load_gdp(wb[config.GDP_SHEET]) if config.GDP_SHEET in wb.sheetnames else None
     wb.close()
-    return Workbook(facts, countries, operators, regulators, stacked, sheet_rows, short_names, gdp_growth)
+    return Workbook(facts, countries, operators, regulators, stacked, sheet_rows, short_names, gdp)
 
 
-GDP_SHEET = "DIM_GDP_WB"
-GDP_CODE = "NY.GDP.MKTP.KD.ZG"   # World Bank: GDP growth (annual %), as included in the workbook
-
-
-def read_gdp(wb) -> dict[str, dict[int, float]]:
-    """Annual real GDP growth (%) by ISO3 from the workbook's DIM_GDP_WB table, when present.
-
-    Wide layout: Country Name, Country Code, Indicator Name, Indicator Code, then one column per year.
-    Empty cells stay missing.
-    """
-    if GDP_SHEET not in wb.sheetnames:
-        return {}
-    hdr, rows = _rows(wb[GDP_SHEET])
+def load_gdp(ws) -> dict:
+    """DIM_GDP_WB: one row per economy, year columns as text ('1960'...). Blank cells stay missing."""
+    hdr, rows = _rows(ws)
     cols = [str(h).strip() if h is not None else "" for h in hdr]
+    ci, ni, ii = cols.index("Country Code"), cols.index("Indicator Name"), cols.index("Indicator Code")
     years = {i: int(c) for i, c in enumerate(cols) if c.isdigit()}
-    code_i, ind_i = cols.index("Country Code"), cols.index("Indicator Code")
-    out: dict[str, dict[int, float]] = {}
+    name = code = None
+    values: dict[str, dict[int, float]] = {}
     for r in rows:
-        if not r or len(r) <= ind_i or not r[code_i] or str(r[ind_i]).strip() != GDP_CODE:
+        if not r or not r[ci]:
             continue
-        s = {y: float(r[i]) for i, y in years.items() if i < len(r) and isinstance(r[i], (int, float))}
-        if s:
-            out[str(r[code_i]).strip()] = s
-    return out
+        name, code = name or r[ni], code or r[ii]
+        vals = {y: float(r[i]) for i, y in years.items() if i < len(r) and isinstance(r[i], (int, float))}
+        values[str(r[ci]).strip()] = vals
+    return {"name": str(name or "").strip(), "code": str(code or "").strip(), "values": values}
