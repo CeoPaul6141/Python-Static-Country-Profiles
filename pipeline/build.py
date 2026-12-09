@@ -142,6 +142,7 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
                     if res:
                         aggregates[dname][b].setdefault(num, {})[str(y)] = {"value": r(res["value"]), "n": res["n"]}
 
+    money_kpis = {d[0] for d in derive.KPI_DEFS if d[4]}
     # Country files.
     directory, slugs, missing = [], set(), []
     for iso in isos:
@@ -164,6 +165,7 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
             else:
                 series[num] = ykeys(vals[num])
         rev = currency.currency_series(tidy, iso, derive.REVENUE, usd)
+        stat = tidy.status.get(iso, {})
         latest = max((y for n in vals for y in vals[n]), default=None)
         coverage = sum(1 for n in vals if latest in vals[n]) if latest else 0
         profile = {
@@ -183,6 +185,10 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
                           for y, row in derive.flows(vals, YEARS).items()},
                 "revenue_lines": {cur: {str(y): {k: r(v) for k, v in d.items()} for y, d in rows.items()}
                                   for cur, rows in derive.revenue_lines(rev, vals).items()},
+                "kpis": {k: ({cur: ykeys(d) for cur, d in s.items()} if k in money_kpis else ykeys(s))
+                         for k, s in derive.kpis(vals, stat, rev, YEARS).items()},
+                "growth": {p: {"vol": ykeys(g["vol"]), "rev": {cur: ykeys(d) for cur, d in g["rev"].items()}}
+                           for p, g in derive.growth_pairs(vals, stat, rev, YEARS).items()},
             },
         }
         dump(data / "countries" / f"{iso}.json", profile)
@@ -205,6 +211,8 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
         dump(data / "map" / f"{num}.json", d)
     for num, d in rankings.items():
         dump(data / "rankings" / f"{num}.json", d)
+    dump(data / "kpis.json", [{"id": k, "label": lab, "unit": unit, "format": f, "money": m, "formula": fx}
+                              for k, lab, unit, f, m, fx in derive.KPI_DEFS])
     dump(data / "aggregates.json", {k: dict(v) for k, v in aggregates.items()})
     # Customer needs page: revenue mix and largest source per country (derived from 6.1-6.4).
     rm = mix.revenue_mix({i: tidy.values[i] for i in isos}, YEARS, lambda i: main_region(dim[i].get("region")))
