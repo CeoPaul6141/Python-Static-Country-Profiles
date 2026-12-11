@@ -65,6 +65,39 @@ def load_registry(path: Path = config.REGISTRY_FILE) -> list[dict]:
     return rows
 
 
+@dataclass
+class Changeover:
+    iso3: str
+    old_currency: str
+    new_currency: str
+    old_per_new: float
+    legal_date: str
+    upu_switch_year: int | None   # first year UPU reports 1.5 in the new unit; None = find it in the data
+    source_note: str
+
+
+def load_changeovers(path: Path = config.CURRENCY_REGISTRY_FILE) -> dict[str, list[Changeover]]:
+    """Currency changeover registry: iso3 -> changeovers, oldest first. Bad rows stop the build."""
+    out: dict[str, list[Changeover]] = {}
+    if not path.exists():
+        return out
+    with open(path, encoding="utf-8-sig", newline="") as fh:
+        for n, r in enumerate(csv.DictReader(fh), start=2):
+            try:
+                c = Changeover(r["iso3"].strip(), r["old_currency"].strip(), r["new_currency"].strip(),
+                               float(r["old_per_new"]), r["legal_date"].strip(),
+                               int(r["upu_switch_year"]) if (r.get("upu_switch_year") or "").strip() else None,
+                               (r.get("source_note") or "").strip())
+            except (KeyError, ValueError) as e:
+                raise ValueError(f"{path.name} line {n}: {e}") from e
+            if len(c.iso3) != 3 or c.old_per_new <= 0 or len(c.legal_date) != 10:
+                raise ValueError(f"{path.name} line {n}: check iso3, old_per_new and legal_date (YYYY-MM-DD)")
+            out.setdefault(c.iso3, []).append(c)
+    for cs in out.values():
+        cs.sort(key=lambda c: c.legal_date)
+    return out
+
+
 def _rows(ws):
     it = ws.iter_rows(values_only=True)
     header = next(it)

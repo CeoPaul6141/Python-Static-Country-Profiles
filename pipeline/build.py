@@ -12,7 +12,7 @@ from collections import defaultdict
 from . import aggregate as agg
 from .aggregate import main_region
 from . import config, currency, derive, highlights, mix
-from .load import load_registry, load_workbook
+from .load import load_changeovers, load_registry, load_workbook
 from .normalise import BuildError, normalise
 from .site import render
 from .validate import validate
@@ -230,9 +230,12 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
     dump(data / "revenue-mix.json", rm)
     # Revenue vs GDP: both in national currency. 1.5 restated in today's unit, as the World Bank states GDP.
     lcu_rates, changeovers, skipped = {}, {}, []
+    registry_rows = load_changeovers()
+    for iso in sorted(set(registry_rows) - set(isos)):
+        changeovers[iso] = [f"{c.old_currency}->{c.new_currency}: check, {iso} is not a site country" for c in registry_rows[iso]]
     for iso in isos:
         rates = tidy.values[iso].get(config.EXCHANGE_RATE, {})
-        lcu_rates[iso], notes = currency.current_unit_rates(rates, config.CURRENCY_CHANGEOVERS.get(iso, []))
+        lcu_rates[iso], notes = currency.current_unit_rates(rates, registry_rows.get(iso, []))
         if notes:
             changeovers[iso] = notes
     hl = highlights.build(tidy.values, isos, config.FIRST_YEAR, config.LAST_YEAR,
@@ -297,7 +300,7 @@ def main() -> int:
     rep.info["meta"] = result["meta"]
     rep.info["currency_changeovers"] = result["changeovers"]
     for iso, notes in result["changeovers"].items():
-        rep.warnings += [f"{iso}: {n}" for n in notes if "not found" in n]
+        rep.warnings += [f"Currency registry {iso}: {n}" for n in notes if ": check," in n]
     rep.info["revenue_vs_gdp_left_out"] = result["gdp_skipped"]
     dump(config.DIST / "build-report.json", rep.as_dict())
     m = result["meta"]

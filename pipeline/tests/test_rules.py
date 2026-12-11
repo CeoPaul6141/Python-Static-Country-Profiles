@@ -4,7 +4,7 @@ import json
 import pytest
 
 from pipeline import aggregate, currency, derive
-from pipeline.load import RawFact, Workbook, indicator_number
+from pipeline.load import RawFact, Workbook, indicator_number, load_changeovers
 from pipeline.normalise import BuildError, normalise
 
 
@@ -132,9 +132,22 @@ def test_facts_come_from_country_facts_only(model):
 
 
 def test_croatia_rates_restated_in_euro():
+    hrv = load_changeovers()["HRV"]
+    assert hrv[0].old_per_new == 7.5345 and hrv[0].new_currency == "EUR"
     rates = {2021: 9.06, 2022: 9.4, 2023: 1.23, 2024: 1.23}
-    out, notes = currency.current_unit_rates(rates, [(7.5345, 2023)])
-    assert out[2022] == pytest.approx(9.4 / 7.5345) and out[2023] == 1.23 and "2023" in notes[0]
+    out, notes = currency.current_unit_rates(rates, hrv)
+    assert out[2022] == pytest.approx(9.4 / 7.5345) and out[2023] == 1.23 and "applied" in notes[0]
+
+
+def test_currency_registry_matches_the_data(model):
+    """Every registry row: the recorded UPU switch year is where the 1.5 data change unit."""
+    _, _, tidy = model
+    for iso, rows in load_changeovers().items():
+        assert iso in tidy.values, iso
+        for c in rows:
+            assert c.source_note and c.old_currency != c.new_currency
+            _, notes = currency.current_unit_rates(tidy.values[iso]["1.5"], [c])
+            assert "applied" in notes[0], (iso, notes)
 
 
 def test_changeover_year_follows_the_data_not_the_law():

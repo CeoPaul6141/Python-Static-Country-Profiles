@@ -89,18 +89,25 @@ def changeover_year(rates: dict[int, float], factor: float, legal_year: int,
     return best[1] if best else None
 
 
-def current_unit_rates(rates: dict[int, float], changeovers: list[tuple[float, int]]) -> tuple[dict[int, float], list[str]]:
+def current_unit_rates(rates: dict[int, float], changeovers: list) -> tuple[dict[int, float], list[str]]:
     """1.5 restated in today's currency unit (national currency per SDR), as the World Bank states GDP.
 
-    Rates before each changeover found in the data are divided by its fixed conversion factor.
-    Returns the rates and a note per changeover ('switch found in YYYY' or 'not found')."""
+    changeovers are registry rows (old_per_new, legal_date, upu_switch_year). Rates before the switch
+    year are divided by old_per_new. A blank switch year is found in the data near the legal date.
+    Returns the rates and one note per row; a note with 'check' means the data do not support the row."""
     out = dict(rates)
     notes: list[str] = []
-    for factor, legal in changeovers:
-        y0 = changeover_year(rates, factor, legal)
+    for c in changeovers:
+        legal = int(c.legal_date[:4])
+        found = changeover_year(rates, c.old_per_new, legal, search=max(config.CHANGEOVER_SEARCH, abs((c.upu_switch_year or legal) - legal) + 1))
+        y0 = c.upu_switch_year or found
+        label = f"{c.old_currency}->{c.new_currency} x{c.old_per_new:g}"
         if y0 is None:
-            notes.append(f"changeover {legal} (x{factor:g}) not found in 1.5")
+            notes.append(f"{label}: check, no switch found in 1.5 near {legal}; not applied")
             continue
-        notes.append(f"changeover {legal} (x{factor:g}): 1.5 switches in {y0}")
-        out = {y: (v / factor if y < y0 else v) for y, v in out.items()}
+        if found != y0:
+            notes.append(f"{label}: check, registry says UPU switches in {y0}, the 1.5 data suggest {found}")
+        else:
+            notes.append(f"{label}: applied to 1.5 before {y0}")
+        out = {y: (v / c.old_per_new if y < y0 else v) for y, v in out.items()}
     return out, notes
