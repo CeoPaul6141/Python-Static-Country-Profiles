@@ -1,6 +1,7 @@
 """SDR -> local currency and USD, using only rates from the workbook (indicator 1.5)."""
 from __future__ import annotations
 
+from math import log
 from statistics import median
 
 from . import config
@@ -70,3 +71,36 @@ def currency_series(tidy, iso: str, number: str, usd: dict[int, dict]) -> dict[s
         "lcu": convert(sdr, lcu_rate),
         "usd": convert(sdr, {y: d["rate"] for y, d in usd.items()}),
     }
+
+
+def changeover_year(rates: dict[int, float], factor: float, legal_year: int,
+                    search: int = config.CHANGEOVER_SEARCH) -> int | None:
+    """First year UPU reports 1.5 in the new unit: the consecutive reported pair near the legal
+    year whose rate ratio is closest to the conversion factor (and closer to it than to 1)."""
+    ys = sorted(y for y, v in rates.items() if v and v > 0)
+    best: tuple[float, int] | None = None
+    for a, b in zip(ys, ys[1:]):
+        if abs(b - legal_year) > search:
+            continue
+        q = rates[a] / rates[b]
+        d = abs(log(q / factor))
+        if d < abs(log(q)) and (best is None or d < best[0]):
+            best = (d, b)
+    return best[1] if best else None
+
+
+def current_unit_rates(rates: dict[int, float], changeovers: list[tuple[float, int]]) -> tuple[dict[int, float], list[str]]:
+    """1.5 restated in today's currency unit (national currency per SDR), as the World Bank states GDP.
+
+    Rates before each changeover found in the data are divided by its fixed conversion factor.
+    Returns the rates and a note per changeover ('switch found in YYYY' or 'not found')."""
+    out = dict(rates)
+    notes: list[str] = []
+    for factor, legal in changeovers:
+        y0 = changeover_year(rates, factor, legal)
+        if y0 is None:
+            notes.append(f"changeover {legal} (x{factor:g}) not found in 1.5")
+            continue
+        notes.append(f"changeover {legal} (x{factor:g}): 1.5 switches in {y0}")
+        out = {y: (v / factor if y < y0 else v) for y, v in out.items()}
+    return out, notes

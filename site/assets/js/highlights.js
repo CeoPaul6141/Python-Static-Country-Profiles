@@ -37,12 +37,10 @@ function rows(key, data, y) {
     if (ra == null || rb == null) return [];
     return list.map(([iso, s, e]) => { const g = growth(s * ra, e * rb); return g == null ? null : { iso, v: g, label: pctTxt(g), title: `${name([iso])}: ${st.cur} ${comp(s * ra)} in ${a}, ${st.cur} ${comp(e * rb)} in ${y}` }; }).filter(Boolean);
   }
-  if (key === 'gdp') {
-    const ra = rateFor(META, st.cur, String(a)), rb = rateFor(META, st.cur, String(y));
-    if (ra == null || rb == null) return [];
-    return list.map(([iso, s, e, gd]) => { const g = growth(s * ra, e * rb); if (g == null) return null; const gap = g - gd;
-      return { iso, v: gap, label: sign(gap) + Math.abs(gap).toFixed(1) + ' pp', title: `${name([iso])}: revenue ${pctTxt(g)} (${st.cur}), GDP ${pctTxt(gd)} (real; ${IDX.gdp_attribution.split(' (')[0]}), ${a}–${y}` }; }).filter(Boolean);
-  }
+  if (key === 'gdp') // [iso, revenue_lcu_start, revenue_lcu_end, gdp_lcu_start, gdp_lcu_end, break note?]: all national currency
+    return list.map(([iso, rs, re, gs, ge, brk]) => { const g = growth(rs, re), gd = growth(gs, ge); if (g == null || gd == null) return null; const gap = g - gd;
+      const cur = C[iso].currency ? ` (${C[iso].currency})` : '';
+      return { iso, v: gap, brk, label: sign(gap) + Math.abs(gap).toFixed(1) + ' pp', title: `${name([iso])}: revenue ${pctTxt(g)}, GDP ${pctTxt(gd)}, both in national currency${cur}, ${a}–${y}${brk ? `. ${brk}` : ''}` }; }).filter(Boolean);
   if (key === 'volume') return list.map(([iso, s, e, cs]) => { const g = growth(s, e); return { iso, v: g, label: pctTxt(g), title: `${name([iso])}: ${comp(s)} items in ${a}, ${comp(e)} in ${y} (${compsTxt(cs)})`, partial: cs.length < 6 }; });
   if (key === 'productivity') return list.map(([iso, vs, ve, ss, se, cs]) => { const pa = vs / ss, pb = ve / se, g = growth(pa, pb); return { iso, v: g, label: pctTxt(g), title: `${name([iso])}: ${comp(pa)} items per staff in ${a}, ${comp(pb)} in ${y} (${compsTxt(cs)})`, partial: cs.length < 6 }; });
   return list.map(([iso, s, e, cs]) => { const g = growth(s, e); return { iso, v: e, label: comp(e), title: `${name([iso])}: ${comp(e)} items in ${y}${g != null ? `, ${pctTxt(g)} since ${a}` : ''} (${compsTxt(cs)})`, partial: cs.length < 3 }; });
@@ -66,12 +64,12 @@ function bars(el, list, dom) {
     if (dom[0] < 0) s += `<line x1="${z}" x2="${z}" y1="0" y2="${h}" stroke="var(--line)"/>`;
     list.forEach((r, k) => {
       const c = C[r.iso], y = k * rh, xv = X(r.v), x = Math.min(z, xv), bwid = Math.max(Math.abs(xv - z), 1.5);
-      const room = Math.floor((lab - (c.has_flag ? 24 : 0) - 34) / 7), nm = c.name.length > room ? c.name.slice(0, Math.max(room - 1, 4)).trimEnd() + '…' : c.name;
+      const room = Math.floor((lab - (c.has_flag ? 24 : 0) - 34 - (r.brk ? 12 : 0)) / 7), nm = c.name.length > room ? c.name.slice(0, Math.max(room - 1, 4)).trimEnd() + '…' : c.name;
       s += `<a href="${root}countries/${esc(c.slug)}/" ${rgRow(c)} role="listitem" aria-label="${esc(r.title)}"><title>${esc(r.title)}</title>
 <rect x="0" y="${y + 4}" width="3" height="22" rx="1" fill="var(--rg)"/>
 <text x="7" y="${y + 19}" class="hrk">${k + 1}</text>`
         + (c.has_flag ? `<image href="${flagSrc(c.iso2)}" x="24" y="${y + 8}" width="18" height="13.5" preserveAspectRatio="none"/>` : '')
-        + `<text x="${c.has_flag ? 48 : 24}" y="${y + 19}" class="hnm">${esc(nm)}${r.partial ? '*' : ''}<tspan class="hrg" dx="6">${rgCode(c)}</tspan></text>
+        + `<text x="${c.has_flag ? 48 : 24}" y="${y + 19}" class="hnm">${esc(nm)}${r.partial ? '*' : ''}${r.brk ? ' †' : ''}<tspan class="hrg" dx="6">${rgCode(c)}</tspan></text>
 <rect x="${x}" y="${y + 7}" width="${bwid}" height="16" rx="2" fill="var(${r.v < 0 ? '--neg' : r.kind === 'level' ? '--q4' : '--pos'})"/>
 <text x="${w - 2}" y="${y + 19}" text-anchor="end" class="hvl ${r.v < 0 ? 'dn' : r.kind === 'level' ? 'lv' : ''}">${esc(r.label)}</text></a>`;
     });
@@ -85,7 +83,7 @@ const ro = new ResizeObserver(es => es.forEach(e => e.target._draw?.()));
 const ORDER = ['competition', 'revenue', 'gdp', 'volume', 'productivity', 'trade'];
 function card(key, data, y) {
   const a = y - SPAN, reg = st.g ? ` in ${st.g}` : '';
-  if (key === 'gdp' && !IDX.gdp_available) return `<section class="panel hl"><h2>Revenue growth vs GDP growth</h2><p class="sub">Not shown: this workbook has no GDP table.</p></section>`;
+  if (key === 'gdp' && !IDX.gdp_available) return `<section class="panel hl"><h2>Revenue growth vs GDP growth</h2><p class="sub">Not shown: no World Bank GDP table was found.</p></section>`;
   if (key === 'trade') {
     const top = k => { const l = rows(k, data, y).map(r => ({ ...r, kind: 'level' })).sort((p, q) => q.v - p.v); return { top: l.slice(0, 10), n: l.length }; };
     const ex = top('exports'), im = top('imports');
@@ -99,20 +97,23 @@ function card(key, data, y) {
   }
   const d = DEF[key], sp = split(rows(key, data, y)), all = [...sp.top, ...sp.bottom].map(r => r.v);
   const dom = [Math.min(0, ...all), Math.max(0, ...all)];
-  const what = key === 'gdp' ? `In percentage points, ${a}–${y}: above zero means revenue grew faster than the economy` : key === 'competition' ? (st.comp === 'change' ? `Change in the number of operators, ${a}–${y}` : `Number of operators in ${y}`) : `Change ${a}–${y}`;
+  const what = key === 'competition' ? (st.comp === 'change' ? `Change in the number of operators, ${a}–${y}` : `Number of operators in ${y}`) : `Change ${a}–${y}`;
+  const sub = key === 'gdp'
+    ? `Operating revenue growth (5.1) minus nominal GDP growth, both in national currency, ${a}–${y}, in percentage points. Above zero means revenue grew faster than the economy. ${sp.n} countries${esc(reg)} reported revenue in every year ${a}–${y}.`
+    : `${esc(d.measure)}. ${what}. ${sp.n} countries${esc(reg)} reported it in every year ${a}–${y}.`;
   const extra = {
     competition: `<div class="seg" style="margin:4px 0 8px"><label>Rank by</label>${[['change', `Change since ${a}`], ['level', `Number in ${y}`]].map(([k, l]) => `<button data-comp="${k}" class="${k === st.comp ? 'on' : ''}" aria-pressed="${k === st.comp}">${l}</button>`).join('')}</div>`,
     revenue: `<p class="note" style="margin:0 0 8px">In ${st.cur}${st.cur !== 'SDR' ? ', converted from SDR with the workbook rate of each year (derived)' : ''}. The order is the same in SDR, USD and EUR; the percentages differ by the change in the exchange rate.</p>`,
-    gdp: `<p class="note" style="margin:0 0 8px">Revenue growth in ${st.cur}${st.cur !== 'SDR' ? ' (converted from SDR, derived)' : ''}, which is nominal; GDP growth is real (inflation-adjusted). Hover a bar for both numbers.</p>`,
+    gdp: `<p class="note" style="margin:0 0 8px">Both growth rates are in each country's own currency, so the currency switch does not change this chart. Hover a bar for revenue growth and GDP growth.${sp.top.concat(sp.bottom).some(r => r.brk) ? ' † Likely UPU reporting break in revenue: hover for the note.' : ''}</p>`,
     volume: '', productivity: '',
   }[key];
   const why = key === 'competition' && !sp.n ? `<p class="note">Indicator 2.1 is reported from 2015, so the first year with five years of data is 2020.</p>` : '';
   const star = (key === 'volume' || key === 'productivity') ? ' * Not every product was reported in every year: the total covers the products that were (hover for the list).' : '';
   return { html: `<section class="panel hl"><h2>${esc(d.title)}, ${a}–${y}</h2>
-<p class="sub">${esc(d.measure)}. ${what}. ${sp.n} countries${esc(reg)} reported it in every year ${a}–${y}.</p>${extra}${why}
+<p class="sub">${sub}</p>${extra}${why}
 ${sp.n ? `<div class="hlcols"><div><h3>Top ${sp.top.length}: winners</h3><div class="hlfig" data-k="${key}-top"></div></div>
 <div><h3>Bottom ${sp.bottom.length}: losers</h3>${sp.bottom.length ? `<div class="hlfig" data-k="${key}-bot"></div>` : empty()}</div></div>` : (why ? '' : empty())}
-<p class="note">Derived from reported values.${key === 'gdp' ? ` GDP growth: ${esc(IDX.gdp_attribution)}.` : ''}${star}</p></section>`, figs: { [key + '-top']: [sp.top, dom], [key + '-bot']: [sp.bottom, dom] } };
+<p class="note">Derived from reported values.${key === 'gdp' ? ` Revenue: UPU 5.1 (SDR) × UPU 1.5 (national currency per SDR). GDP: ${esc(IDX.gdp_attribution)}.` : ''}${star}</p></section>`, figs: { [key + '-top']: [sp.top, dom], [key + '-bot']: [sp.bottom, dom] } };
 }
 const empty = () => '<p class="note">No country qualifies for this year and region.</p>';
 

@@ -41,15 +41,39 @@ def test_highlights_files_written(dist):
     assert any(r[0] == "MAR" for r in d["revenue"])
 
 
-def test_gdp_growth_compounds_five_years_and_needs_every_year():
-    g = {2020: 10.0, 2021: 10.0, 2022: 0.0, 2023: 0.0, 2024: 0.0}
-    assert round(h.gdp_growth(g, 2024), 6) == 21.0
-    del g[2022]
-    assert h.gdp_growth(g, 2024) is None
+def test_gdp_metric_compares_national_currency_on_both_sides():
+    rates = {2019: 2.0, 2024: 3.0}
+    gdp = {2019: 1000.0, 2024: 1500.0}
+    m = h.country_metrics({"5.1": full(100.0)}, 2024, gdp, rates)
+    assert m["gdp"] == [200.0, 300.0, 1000.0, 1500.0]   # revenue LCU = 5.1 x 1.5; GDP as given
+    assert "gdp" not in h.country_metrics({"5.1": full(100.0)}, 2024, gdp, None)
+    assert "gdp" not in h.country_metrics({"5.1": full(100.0)}, 2024, {2024: 1500.0}, rates)
 
 
-def test_gdp_metric_needs_revenue_and_gdp():
-    gdp = {y: 2.0 for y in range(2020, 2025)}
-    m = h.country_metrics({"5.1": full(100.0)}, 2024, gdp)
-    assert m["gdp"][:2] == [100.0, 100.0] and round(m["gdp"][2], 3) == 10.408
-    assert "gdp" not in h.country_metrics({"5.1": full(100.0)}, 2024, None)
+def test_gdp_metric_needs_revenue_every_year_but_gdp_and_rate_only_at_the_ends():
+    vals = {"5.1": full(100.0)}
+    del vals["5.1"][2021]
+    assert "gdp" not in h.country_metrics(vals, 2024, {2019: 1.0, 2024: 2.0}, {2019: 1.0, 2024: 1.0})
+
+
+def test_unlisted_unit_change_leaves_the_window_out():
+    m = h.country_metrics({"5.1": full(100.0)}, 2024, {2019: 1000.0, 2024: 1100.0}, {2019: 1000.0, 2024: 1.0})
+    assert "gdp" not in m and "x" in m["_gdp_skip"]
+
+
+def test_reporting_break_is_flagged_not_removed():
+    rev = full(100.0) | {2024: 1.0}
+    m = h.country_metrics({"5.1": rev}, 2024, {2019: 1.0, 2024: 2.0}, {2019: 1.0, 2024: 1.0}, (2023, 2024))
+    assert m["gdp"][:4] == [100.0, 1.0, 1.0, 2.0] and "reporting break" in m["gdp"][4]
+    assert len(h.country_metrics({"5.1": rev}, 2024, {2019: 1.0, 2024: 2.0}, {2019: 1.0, 2024: 1.0}, (2017, 2018))["gdp"]) == 4
+
+
+def test_revenue_vs_gdp_2024_panel(dist):
+    """Paul's sanity checks (Dec 11): Iran about +33 pp, 13 countries above zero, 77 in the panel."""
+    import json
+    d = json.loads((dist / "data" / "highlights" / "2024.json").read_text())["gdp"]
+    gap = {r[0]: (r[2] / r[1] - r[4] / r[3]) * 100 for r in d}
+    assert len(gap) == 77 and sum(v > 0 for v in gap.values()) == 13
+    assert round(gap["IRN"]) == 33
+    flagged = {r[0] for r in d if len(r) > 5}
+    assert flagged == {"UKR", "COM", "NAM", "LSO", "ETH"}

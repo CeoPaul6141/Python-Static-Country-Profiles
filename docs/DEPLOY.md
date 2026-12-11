@@ -31,6 +31,6 @@ Source for the records: GitHub Docs, "Managing a custom domain for your GitHub P
 
 ## Updating the data
 
-Replace `data/raw/UPU_Statistics_1999-2024_all_countries_all_data_09.12.26.xlsx` (keep the file name, or update
-`pipeline/config.py`) and push to `main`. The workflow rebuilds and republishes the site. If validation finds an
+Replace a workbook in `data/raw/` (keep the file name, or update `UPU_FILE`, `COUNTRY_FILE` or `WB_FILE` in
+`pipeline/config.py`) and push to `main`. Only `COUNTRY_FACTS` and `DIM_INDICATOR` are read from the UPU workbook. The workflow rebuilds and republishes the site. If validation finds an
 error the deploy stops and the live site stays as it was.

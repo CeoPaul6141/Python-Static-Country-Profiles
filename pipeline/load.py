@@ -1,4 +1,8 @@
-"""Read the workbook and the indicator register. No transformation here."""
+"""Read the three workbooks and the indicator register. No transformation here.
+
+UPU Statistics: COUNTRY_FACTS (every fact) and DIM_INDICATOR. Country Definitions: DIM_COUNTRY,
+OPERATOR_FACTS, REGULATOR_FACTS. World Bank Statistics: GDP growth and GDP in current LCU.
+"""
 from __future__ import annotations
 
 import csv
@@ -28,10 +32,9 @@ class Workbook:
     countries: list[dict]
     operators: dict[str, dict]
     regulators: dict[str, dict]
-    stacked_rows: int | None
-    sheet_rows: dict[str, int] = field(default_factory=dict)
     short_names: dict[str, str] = field(default_factory=dict)   # DIM_INDICATOR 'Display', keyed by indicator code
-    gdp: dict | None = None   # DIM_GDP_WB: {"name", "code", "values": {iso3: {year: value}}}; None if the sheet is absent
+    gdp: dict | None = None       # GDP growth %: {"name", "code", "values": {iso3: {year: value}}}; None if absent
+    gdp_lcu: dict | None = None   # GDP, current LCU, same shape; None if absent
 
 
 def indicator_number(code: str) -> str:
@@ -68,59 +71,72 @@ def _rows(ws):
     return header, it
 
 
-def load_workbook(path: Path = config.SOURCE_FILE) -> Workbook:
-    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+def load_facts(ws) -> list[RawFact]:
+    """COUNTRY_FACTS: Group, Administrations, Years, Items, Value, Remark, Info, Ref."""
+    _, rows = _rows(ws)
     facts: list[RawFact] = []
-    sheet_rows: dict[str, int] = {}
-    for name in config.REGIONAL_SHEETS:
-        _, rows = _rows(wb[name])
-        n = 0
-        for r in rows:
-            if r is None or len(r) < 5 or r[1] is None or r[3] is None:
-                continue
-            g, a, y, it, v = r[:5]
-            rem, info, ref = (list(r[5:8]) + [None] * 3)[:3]
-            facts.append(RawFact(str(g), str(a).strip(), int(y), str(it).strip(), v, rem, info, ref))
-            n += 1
-        sheet_rows[name] = n
+    for r in rows:
+        if r is None or len(r) < 5 or r[1] is None or r[3] is None:
+            continue
+        g, a, y, it, v = r[:5]
+        rem, info, ref = (list(r[5:8]) + [None] * 3)[:3]
+        facts.append(RawFact(str(g), str(a).strip(), int(y), str(it).strip(), v, rem, info, ref))
+    return facts
 
-    stacked = wb[config.STACKED_SHEET].max_row - 1 if config.STACKED_SHEET in wb.sheetnames else None
 
-    hdr, rows = _rows(wb["DIM_COUNTRY"])
+def load_short_names(ws) -> dict[str, str]:
+    hdr, rs = _rows(ws)
+    cols = [str(h).strip() if h else "" for h in hdr]
+    out: dict[str, str] = {}
+    if "Indicator Code" in cols and "Display" in cols:
+        ci, di = cols.index("Indicator Code"), cols.index("Display")
+        for r in rs:
+            if r and len(r) > max(ci, di) and r[ci] and r[di]:
+                out[str(r[ci]).strip()] = str(r[di]).strip()
+    return out
+
+
+def facts_sheet(ws) -> dict[str, dict]:
+    """OPERATOR_FACTS / REGULATOR_FACTS keyed by ISO-2."""
+    _, rs = _rows(ws)
+    out: dict[str, dict] = {}
+    for r in rs:
+        if r and r[1]:
+            name = r[3]
+            if isinstance(name, float) and name.is_integer():
+                name = int(name)
+            out[str(r[1]).strip()] = {"name": None if name is None else fix_mojibake(str(name).strip()), "type": r[4], "url": r[5],
+                                      "numeric_name": isinstance(name, (int, float))}
+    return out
+
+
+def load_workbook(upu: Path = config.UPU_FILE, countries_file: Path = config.COUNTRY_FILE,
+                  wb_file: Path = config.WB_FILE) -> Workbook:
+    wb = openpyxl.load_workbook(upu, read_only=True, data_only=True)
+    facts = load_facts(wb[config.FACTS_SHEET])
+    short_names = load_short_names(wb[config.INDICATOR_SHEET]) if config.INDICATOR_SHEET in wb.sheetnames else {}
+    wb.close()
+
+    cd = openpyxl.load_workbook(countries_file, read_only=True, data_only=True)
+    hdr, rows = _rows(cd["DIM_COUNTRY"])
     keys = ["country", "iso3", "iso2", "development_stage", "stage_code", "region", "income_group",
             "un_status", "price_level_index", "grouping", "upu_member_name", "currency"]
     countries = [dict(zip(keys, r[: len(keys)])) for r in rows if r and r[0]]
+    operators = facts_sheet(cd["OPERATOR_FACTS"])
+    regulators = facts_sheet(cd["REGULATOR_FACTS"])
+    cd.close()
 
-    def facts_sheet(name: str) -> dict[str, dict]:
-        _, rs = _rows(wb[name])
-        out: dict[str, dict] = {}
-        for r in rs:
-            if r and r[1]:
-                name = r[3]
-                if isinstance(name, float) and name.is_integer():
-                    name = int(name)
-                out[str(r[1]).strip()] = {"name": None if name is None else fix_mojibake(str(name).strip()), "type": r[4], "url": r[5],
-                                          "numeric_name": isinstance(name, (int, float))}
-        return out
-
-    operators = facts_sheet("OPERATOR_FACTS")
-    regulators = facts_sheet("REGULATOR_FACTS")
-    short_names: dict[str, str] = {}
-    if "DIM_INDICATOR" in wb.sheetnames:
-        hdr, rs = _rows(wb["DIM_INDICATOR"])
-        cols = [str(h).strip() if h else "" for h in hdr]
-        if "Indicator Code" in cols and "Display" in cols:
-            ci, di = cols.index("Indicator Code"), cols.index("Display")
-            for r in rs:
-                if r and len(r) > max(ci, di) and r[ci] and r[di]:
-                    short_names[str(r[ci]).strip()] = str(r[di]).strip()
-    gdp = load_gdp(wb[config.GDP_SHEET]) if config.GDP_SHEET in wb.sheetnames else None
-    wb.close()
-    return Workbook(facts, countries, operators, regulators, stacked, sheet_rows, short_names, gdp)
+    gdp = gdp_lcu = None
+    if wb_file.exists():
+        w = openpyxl.load_workbook(wb_file, read_only=True, data_only=True)
+        gdp = load_gdp(w[config.GDP_GROWTH_SHEET]) if config.GDP_GROWTH_SHEET in w.sheetnames else None
+        gdp_lcu = load_gdp(w[config.GDP_LCU_SHEET]) if config.GDP_LCU_SHEET in w.sheetnames else None
+        w.close()
+    return Workbook(facts, countries, operators, regulators, short_names, gdp, gdp_lcu)
 
 
 def load_gdp(ws) -> dict:
-    """DIM_GDP_WB: one row per economy, year columns as text ('1960'...). Blank cells stay missing."""
+    """A World Bank sheet: one row per economy, year columns as text ('1960'...). Blank cells stay missing."""
     hdr, rows = _rows(ws)
     cols = [str(h).strip() if h is not None else "" for h in hdr]
     ci, ni, ii = cols.index("Country Code"), cols.index("Indicator Name"), cols.index("Indicator Code")

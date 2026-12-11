@@ -163,7 +163,13 @@ test('yearly highlights: winners and losers, region filter, GDP', async ({ page 
   await expect(page.locator('#yr')).toHaveValue('2024');
   await expect(page.locator('.hl h2', { hasText: 'Regions at a glance' })).toBeVisible();
   await expect(page.locator('.hlfig svg')).toHaveCount(12);
-  await expect(page.locator('.hl', { hasText: 'Revenue growth vs GDP growth' })).toContainText('World Bank');
+  const gdp = page.locator('.hl', { hasText: 'Revenue growth vs GDP growth' });
+  await expect(gdp).toContainText('World Bank, GDP (current LCU), NY.GDP.MKTP.CN');
+  await expect(gdp).toContainText('both in national currency, 2019–2024');
+  await expect(gdp).toContainText('77 countries reported revenue in every year 2019–2024');
+  await expect(gdp.locator('a', { hasText: 'Iran' })).toContainText('+33.4 pp');
+  await expect(gdp.locator('a', { hasText: 'Ukraine' })).toContainText('†');
+  await expect(gdp.locator('a', { hasText: 'Ukraine' }).locator('title')).toContainText('reporting break');
   await page.selectOption('#grp', 'Africa');
   expect(page.url()).toContain('r=Africa');
   await expect(page.locator('.hl h2', { hasText: 'Regions at a glance' })).toHaveCount(0);
