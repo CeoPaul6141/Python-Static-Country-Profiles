@@ -1,0 +1,32 @@
+iso3,country,old_currency,new_currency,old_per_new,legal_date,upu_switch_year,kind,source_note
+AUT,Austria,ATS,EUR,13.7603,1999-01-01,2002,euro adoption,Irrevocable euro conversion rate (EU Council Regulation)
+BEL,Belgium,BEF,EUR,40.3399,1999-01-01,2002,euro adoption,Irrevocable euro conversion rate (EU Council Regulation)
+DEU,Germany,DEM,EUR,1.95583,1999-01-01,2001,euro adoption,Irrevocable euro conversion rate (EU Council Regulation)
+ESP,Spain,ESP,EUR,166.386,1999-01-01,2001,euro adoption,Irrevocable euro conversion rate (EU Council Regulation)
+FIN,Finland,FIM,EUR,5.94573,1999-01-01,2002,euro adoption,Irrevocable euro conversion rate (EU Council Regulation)
+FRA,France,FRF,EUR,6.55957,1999-01-01,2001,euro adoption,Irrevocable euro conversion rate (EU Council Regulation)
+IRL,Ireland,IEP,EUR,0.787564,1999-01-01,2001,euro adoption,Irrevocable euro conversion rate (EU Council Regulation)
+ITA,Italy,ITL,EUR,1936.27,1999-01-01,2001,euro adoption,Irrevocable euro conversion rate (EU Council Regulation)
+LUX,Luxembourg,LUF,EUR,40.3399,1999-01-01,2001,euro adoption,Irrevocable euro conversion rate (EU Council Regulation)
+NLD,Netherlands,NLG,EUR,2.20371,1999-01-01,2001,euro adoption,Irrevocable euro conversion rate (EU Council Regulation)
+PRT,Portugal,PTE,EUR,200.482,1999-01-01,2001,euro adoption,Irrevocable euro conversion rate (EU Council Regulation)
+GRC,Greece,GRD,EUR,340.75,2001-01-01,2002,euro adoption,Irrevocable euro conversion rate (EU Council Regulation)
+SVN,Slovenia,SIT,EUR,239.64,2007-01-01,2007,euro adoption,Irrevocable euro conversion rate (EU Council Regulation)
+CYP,Cyprus,CYP,EUR,0.585274,2008-01-01,2008,euro adoption,Irrevocable euro conversion rate (EU Council Regulation)
+MLT,Malta,MTL,EUR,0.4293,2008-01-01,2008,euro adoption,Irrevocable euro conversion rate (EU Council Regulation)
+SVK,Slovakia,SKK,EUR,30.126,2009-01-01,2009,euro adoption,Irrevocable euro conversion rate (EU Council Regulation)
+EST,Estonia,EEK,EUR,15.6466,2011-01-01,2011,euro adoption,Irrevocable euro conversion rate (EU Council Regulation)
+LVA,Latvia,LVL,EUR,0.702804,2014-01-01,2013,euro adoption,Irrevocable euro conversion rate (EU Council Regulation); UPU 1.5 is already in euro for 2013
+LTU,Lithuania,LTL,EUR,3.4528,2015-01-01,2015,euro adoption,Irrevocable euro conversion rate (EU Council Regulation)
+HRV,Croatia,HRK,EUR,7.5345,2023-01-01,2023,euro adoption,Irrevocable euro conversion rate (EU Council Regulation); rate given by Paul on Dec 11
+TUR,Türkiye,TRL,TRY,1000000,2005-01-01,2005,redenomination,Redenomination by the central bank: old units per new unit
+ROU,Romania,ROL,RON,10000,2005-07-01,2005,redenomination,Redenomination by the central bank: old units per new unit
+MDG,Madagascar,MGF,MGA,5,2005-01-01,2005,redenomination,Redenomination by the central bank: old units per new unit
+AZE,Azerbaijan,AZM,AZN,5000,2006-01-01,2006,redenomination,Redenomination by the central bank: old units per new unit
+MOZ,Mozambique,MZM,MZN,1000,2006-07-01,2006,redenomination,Redenomination by the central bank: old units per new unit
+GHA,Ghana,GHC,GHS,10000,2007-07-01,2007,redenomination,Redenomination by the central bank: old units per new unit
+VEN,Venezuela,VEB,VEF,1000,2008-01-01,2008,redenomination,Redenomination by the central bank: old units per new unit; later Venezuelan redenominations are not listed (windows that do not line up are left out)
+ZMB,Zambia,ZMK,ZMW,1000,2013-01-01,2012,redenomination,Redenomination by the central bank: old units per new unit; UPU 1.5 is already in new kwacha for 2012
+BLR,Belarus,BYR,BYN,10000,2016-07-01,2016,redenomination,Redenomination by the central bank: old units per new unit
+MRT,Mauritania,MRO,MRU,10,2018-01-01,2018,redenomination,Redenomination by the central bank: old units per new unit
+STP,Sao Tome and Principe,STD,STN,1000,2018-01-01,2017,redenomination,Redenomination by the central bank: old units per new unit; UPU 1.5 is already in new dobra for 2017

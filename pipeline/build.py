@@ -12,7 +12,7 @@ from collections import defaultdict
 from . import aggregate as agg
 from .aggregate import main_region
 from . import config, currency, derive
-from .load import load_registry, load_workbook
+from .load import load_changeovers, load_registry, load_workbook
 from .normalise import BuildError, normalise
 from .site import render
 from .validate import validate
@@ -231,7 +231,8 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
     dump(data / "revenue-mix.json", rm)
     meta = {
         "site": config.SITE_NAME, "domain": config.DOMAIN,
-        "source": {"label": config.SOURCE_LABEL, "file": config.SOURCE_FILE.name, "date": config.SOURCE_DATE},
+        "source": {"label": config.SOURCE_LABEL, "file": config.SOURCE_FILE.name, "date": config.SOURCE_DATE,
+                   "country_definitions": config.COUNTRY_FILE.name, "gdp": config.WB_FILE.name if wb.gdp else None},
         "years": [config.FIRST_YEAR, config.LAST_YEAR],
         "countries": len(directory),
         "observations": sum(len(s) for i in isos for s in tidy.values[i].values()),
@@ -240,8 +241,35 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
         "built": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
     }
     dump(data / "meta.json", meta)
+    if wb.gdp:
+        dump(data / "gdp-growth.json", gdp_growth(wb.gdp, set(isos)))
     (dist / "CNAME").write_text(config.DOMAIN + "\n")
-    return {"meta": meta, "missing": missing}
+    return {"meta": meta, "missing": missing, "changeovers": check_changeovers(tidy, isos)}
+
+
+def check_changeovers(tidy, isos) -> dict[str, list[str]]:
+    """Check each row of the currency changeover registry against the 1.5 data: iso3 -> notes.
+    A note with ': check,' means the data do not support the row; the build reports it as a warning."""
+    rows = load_changeovers()
+    out: dict[str, list[str]] = {}
+    for iso in sorted(set(rows) - set(isos)):
+        out[iso] = [f"{c.old_currency}->{c.new_currency}: check, {iso} is not a site country" for c in rows[iso]]
+    for iso in isos:
+        if iso in rows:
+            _, notes = currency.current_unit_rates(tidy.values[iso].get(config.EXCHANGE_RATE, {}), rows[iso])
+            out[iso] = notes
+    return out
+
+
+def gdp_growth(gdp: dict, isos: set[str]) -> dict:
+    """GDP growth (annual %) from the World Bank workbook, for site countries and years only.
+    Matched on ISO3; group rows (regions, income groups) have no match and are left out. No filling."""
+    years = range(config.FIRST_YEAR, config.LAST_YEAR + 1)
+    values = {iso: {str(y): round(v[y], 3) for y in years if y in v}
+              for iso, v in sorted(gdp["values"].items()) if iso in isos}
+    return {"name": gdp["name"], "code": gdp["code"], "sheet": config.GDP_GROWTH_SHEET, "unit": "%",
+            "attribution": "World Bank (annual GDP growth, NY.GDP.MKTP.KD.ZG)",
+            "years": [config.FIRST_YEAR, config.LAST_YEAR], "values": {k: v for k, v in values.items() if v}}
 
 
 def dump(path, obj):
@@ -262,6 +290,9 @@ def main() -> int:
     rep.info["pages"] = site["pages"]
     rep.info["missing_flags"] = site["missing_flags"]
     rep.info["meta"] = result["meta"]
+    rep.info["currency_changeovers"] = result["changeovers"]
+    for iso, notes in result["changeovers"].items():
+        rep.warnings += [f"Currency registry {iso}: {n}" for n in notes if ": check," in n]
     dump(config.DIST / "build-report.json", rep.as_dict())
     m = result["meta"]
     print(f"{m['countries']} countries, {m['observations']:,} observations, {len(registry)} indicators "

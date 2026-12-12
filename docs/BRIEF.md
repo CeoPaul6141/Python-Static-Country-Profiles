@@ -9,7 +9,7 @@ The agreed design is the Morocco country profile mockup in `docs/reference/count
 ## 1. Non-negotiable rules
 
 1. **One data source only.** Every figure comes from `UPU Statistics 1999-2024 all countries all data 02.12.26.xlsx`. The site must not cite, link to or mention any other data source. (Map outlines are shapes, not data; see §6.4.)
-2. **The indicator register drives the site.** Display names, sections, units, formats, map and rank eligibility, and aggregation rules come from `indicator-registry_v20.csv`. Don't hard-code indicator names or sections in the front end.
+2. **The indicator register drives the site.** Display names, sections, units, formats, map and rank eligibility, and aggregation rules come from `indicator-registry_v20.1.csv`. Don't hard-code indicator names or sections in the front end.
 3. **Comparable currencies for comparisons.** Country pages can display financial values in SDR, local currency or USD. Ranks, maps, peer comparisons and regional or global aggregates follow the visitor's currency switch, but **only SDR or USD**. When local currency is selected, comparisons fall back to SDR, with a note, because local currencies can't be compared across countries. The order of countries is identical in SDR and USD, because one USD rate per year applies to every country. Ranks are computed once.
 4. **Derived values are labelled.** Anything computed rather than reported (converted currency amounts, revenue amounts by line, international totals and net balances, aggregates) is marked "derived" in the UI and explained in the About page.
 5. **Gaps stay gaps.** Never interpolate, carry forward or estimate a missing value. Show "no data" or "not applicable" exactly as the workbook flags it.
@@ -21,12 +21,12 @@ The agreed design is the Morocco country profile mockup in `docs/reference/count
 
 | Sheet | Contents | Use |
 |---|---|---|
-| `Industrial`, `LAC`, `Europe`, `Asia`, `Arab`, `Africa` | Long-format facts per UPU group: `Group, Administrations, Years, Items, Value, Remark, Info, Ref.` | **Canonical facts.** Read all six and concatenate them. |
-| `COUNTRY_FACTS` | The same rows stacked by a spilled Excel `VSTACK` formula (about 261,800 rows) | Don't depend on it: its first cell is a formula. Use it only as a cross-check that the row counts match. |
-| `DIM_COUNTRY` | Country, ISO-3, ISO-2, development stage, geographic region, income group, UN status, price level index, grouping, UPU member name, currency, flag URL formula | Country metadata and mapping from `Administrations` to ISO codes |
-| `DIM_INDICATOR` | Indicator code, number, name, scope, type, unit, sort order | Cross-check against the register |
-| `OPERATOR_FACTS` | Designated operator name, type and website per ISO-2 | Country header ("Designated operator") |
-| `REGULATOR_FACTS` | Regulator name, type and website per ISO-2 | Country header ("Regulator") |
+| `COUNTRY_FACTS` (UPU workbook) | Every fact: `Group, Administrations, Years, Items, Value, Remark, Info, Ref.` (about 261,800 rows) | **Canonical facts.** The only facts sheet read (Paul, Dec 11): never read the regional sheets. |
+| `DIM_INDICATOR` (UPU workbook) | Indicator code, number, name, display name, scope, type, unit, sort order | Short card titles; cross-check against the register |
+| `DIM_COUNTRY` (Country Definitions) | Country, ISO-3, ISO-2, development stage, geographic region, income group, UN status, price level index, grouping, UPU member name, currency | Country metadata and mapping from `Administrations` to ISO codes |
+| `OPERATOR_FACTS` (Country Definitions) | Designated operator name, type and website per ISO-2 | Country header ("Designated operator") |
+| `REGULATOR_FACTS` (Country Definitions) | Regulator name, type and website per ISO-2 | Country header ("Regulator") |
+| `DIM_GDPGRTH_WB(ZG)`, `DIM_GDP_WB(CN)` (WB Statistics) | World Bank GDP growth (annual %) and GDP in current LCU, per ISO-3 | GDP comparisons only; credit "World Bank" wherever shown |
 
 Facts notes:
 - `Items` holds the full indicator code, e.g. `9.2 Number of letter-post items, domestic service`. Join on this string, i.e. the register's `source_indicator_code`.
@@ -65,7 +65,7 @@ postalsector/
 ├── docs/BRIEF.md                    (this file)
 ├── data/
 │   ├── raw/UPU_Statistics_1999-2024_all_countries_all_data_02.12.26.xlsx
-│   └── registry/indicator-registry_v20.csv
+│   └── registry/indicator-registry_v20.1.csv
 ├── pipeline/                        Python package: workbook → JSON + HTML shells
 │   ├── load.py   normalise.py   currency.py   derive.py   aggregate.py   validate.py   build.py
 │   └── tests/
@@ -83,7 +83,7 @@ postalsector/
 
 ## 4. Data pipeline specification
 
-1. **Load** the six regional sheets, the register and the dimension sheets. Check that the row count equals the `COUNTRY_FACTS` row count.
+1. **Load** `COUNTRY_FACTS` and `DIM_INDICATOR` from the UPU workbook, the dimension sheets from Country Definitions, the World Bank GDP sheets, the register and the currency changeover registry.
 2. **Normalise** to a tidy table `(iso3, indicator_code, year, value, status, remark, ref, upu_group)`. `value` is a float or null. `status` is `reported`, `ND`, `NA` or null.
 3. **Currency** (financial indicators are those with `unit == "SDR"`: 5.1–5.4 and 12.10):
    - **Local currency** = SDR value × that country's indicator **1.5** (national currency per SDR) for the **same year**. If 1.5 is missing for that year, the local value is null. Never borrow another year's rate.
@@ -263,6 +263,6 @@ A new UPU release means: replace the file in `data/raw/`, update the source name
 | `country-profile-mockup.html` | **The agreed design** (with flag and linked chips). Self-contained, with real Morocco data. Open it in a browser. |
 | `mockup-template.html` | The same page before data was inlined: readable CSS and JS to port |
 | `mockup-gen.py`, `mockup-map.py` | The throwaway scripts that built the mockup's data and map paths. Use them for reference only (they have hard-coded paths). |
-| `indicator-registry_v20.csv` | The register: copy it to `data/registry/` |
+| `indicator-registry_v20.1.csv` | The register: copy it to `data/registry/` |
 | `UPU_Statistics_1999-2024_all_countries_all_data_02.12.26.xlsx` | The workbook: copy it to `data/raw/` |
 | `style-reference-*.png` | The style references that inspired the mockup |
