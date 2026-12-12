@@ -132,7 +132,7 @@ def about_content(meta: dict, inds: list[dict]) -> str:
     fallback = ", ".join(f"{y} ({d['rate']:g})" for y, d in sorted(usd.items()) if d["basis"] != "us") or "none"
     eur_first = min(meta.get("eur_per_sdr", {}) or ["–"])
     return f"""<section class="hero prose"><h1>About the data</h1>
-<p class="sub">Every figure on this site comes from one workbook: <b>{e(src['label'])}</b>, dated {e(src['date'])}. Nothing is added from elsewhere.</p></section>
+<p class="sub">Every postal figure on this site comes from one workbook: <b>{e(src['label'])}</b>, dated {e(src['date'])}. Country groupings and the operator and regulator links come from a companion country table. Nothing else is added.</p></section>
 <div class="prose">
 <h2>What is covered</h2>
 <ul><li>{meta['countries']} countries and territories, {meta['years'][0]}–{meta['years'][1]}, {meta['observations']:,} reported values.</li>
@@ -157,7 +157,7 @@ def about_content(meta: dict, inds: list[dict]) -> str:
 <ul><li><b>Region</b>: where a country is in the world, by continent and sub-region (for example "Africa (Northern Africa)" or "Europe (Western Europe)"). The countries page groups by the continent.</li>
 <li><b>Income group</b>: how rich a country is, by income per person, in four bands: high, upper middle, lower middle and low income.</li>
 <li><b>UPU group</b>: the grouping the UPU uses for its postal statistics. Industrialized countries form one group, and developing countries are split into five regions: Africa (not including Arab countries), Arab countries, Asia and Pacific, Europe and CIS, and Latin America and Caribbean. Country pages compare each country with the other members of its UPU group.</li></ul>
-<p>All three come from the workbook: UPU groups from its regional sheets, regions and income groups from its country table.</p>
+<p>UPU groups come from the UPU workbook (the group of each fact); regions and income groups from the country table.</p>
 <h2>Maps and flags</h2>
 <p>Country outlines and flags are illustrations, not data. Small territories without an outline still appear in rankings.</p>
 </div>"""
