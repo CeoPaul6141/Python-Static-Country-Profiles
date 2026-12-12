@@ -93,7 +93,7 @@ test('404 page, sitemap and robots', async ({ page, request }) => {
   await expect(page.locator('h1')).toHaveText('Page not found');
   const sm = await (await request.get('sitemap.xml')).text();
   expect(sm).toContain('https://postalsector.com/countries/morocco/');
-  expect((sm.match(/<url>/g) || []).length).toBe(221);
+  expect((sm.match(/<url>/g) || []).length).toBe(220);
   expect(await (await request.get('robots.txt')).text()).toContain('Sitemap: https://postalsector.com/sitemap.xml');
   expect(await (await request.get('CNAME')).text()).toBe('postalsector.com\n');
   expect(errors).toEqual([]);
@@ -136,24 +136,6 @@ test('country tables are colour coded by region', async ({ page }) => {
   await expect(page.locator('#rglg .rglegend span')).toHaveCount(6);
   await expect(page.locator('#rank tbody tr[data-rg]').first()).toBeVisible();
   expect(await page.locator('#rank tbody tr:not([data-rg])').count()).toBe(0);
-  expect(errors).toEqual([]);
-});
-
-test('customer needs map shows largest source, change and trends', async ({ page }) => {
-  const errors = watchErrors(page);
-  await page.goto('customer-needs/');
-  await expect(page.locator('#map path').first()).toBeVisible();
-  await expect(page.locator('#counts > div')).toHaveCount(4);
-  await expect(page.locator('#list tbody tr').first()).toBeVisible();
-  await expect(page.locator('#list tbody tr').first().locator('.rgn')).toBeVisible();
-  await expect(page.locator('#mixfig svg rect').first()).toBeAttached();
-  await page.selectOption('#yr', '2010');
-  await expect(page.locator('#mtitle')).toContainText('2010');
-  await page.click('#view button:has-text("Change in share")');
-  await expect(page.locator('#mtitle')).toContainText('change in share');
-  await page.click('#line button:has-text("Letter post")');
-  await expect(page.locator('#mtitle')).toContainText('Letter post');
-  await expect(page).toHaveURL(/v=chg/);
   expect(errors).toEqual([]);
 });
 
