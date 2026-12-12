@@ -4,7 +4,7 @@ import json
 import pytest
 
 from pipeline import aggregate, currency, derive
-from pipeline.load import RawFact, Workbook, indicator_number
+from pipeline.load import RawFact, Workbook, indicator_number, load_changeovers
 from pipeline.normalise import BuildError, normalise
 
 
@@ -64,7 +64,7 @@ def test_financial_map_has_all_comparison_currencies(dist):
 
 def test_unmatched_administration_fails():
     wb = Workbook([RawFact("G", "Atlantis", 2024, "1.1 Area of territory (km²)", 1, None, None, None)],
-                  [{"country": "Morocco", "iso3": "MAR", "upu_member_name": "Morocco"}], {}, {}, None)
+                  [{"country": "Morocco", "iso3": "MAR", "upu_member_name": "Morocco"}], {}, {})
     reg = [{"source_indicator_code": "1.1 Area of territory (km²)", "number": "1.1"}]
     with pytest.raises(BuildError):
         normalise(wb, reg)
@@ -112,17 +112,48 @@ def test_main_region_and_its_aggregates(dist):
     assert agg["region_main"]["Africa"]["5.1"][y]["value"] == pytest.approx(total, rel=1e-6)
 
 
-def test_gdp_growth_from_workbook_sheet(model, dist):
-    """DIM_GDP_WB loads by ISO3, keeps site countries and years only, and never fills gaps."""
+def test_gdp_growth_from_world_bank_workbook(model, dist):
+    """The World Bank sheets load by ISO3, keep site countries and years only, and never fill gaps."""
     _, wb, _ = model
     assert wb.gdp and wb.gdp["code"] == "NY.GDP.MKTP.KD.ZG"
+    assert wb.gdp_lcu and wb.gdp_lcu["code"] == "NY.GDP.MKTP.CN"
     g = json.loads((dist / "data" / "gdp-growth.json").read_text())
     countries = {c["iso3"] for c in json.loads((dist / "data" / "countries.json").read_text())}
-    assert g["sheet"] == "DIM_GDP_WB" and "World Bank" in g["attribution"] and set(g["values"]) <= countries
+    assert g["sheet"] == "DIM_GDPGRTH_WB(ZG)" and "World Bank" in g["attribution"] and set(g["values"]) <= countries
     assert "AFE" not in g["values"] and "MAR" in g["values"]
     assert all(1999 <= int(y) <= 2024 for v in g["values"].values() for y in v)
     raw = wb.gdp["values"]["MAR"]
     assert g["values"]["MAR"] == {str(y): round(v, 3) for y, v in raw.items() if 1999 <= y <= 2024}
+
+
+def test_facts_come_from_country_facts_only(model):
+    _, wb, _ = model
+    assert len(wb.facts) == 261846 and all(f.group and f.group != "None" for f in wb.facts[:1000])
+
+
+def test_croatia_rates_restated_in_euro():
+    hrv = load_changeovers()["HRV"]
+    assert hrv[0].old_per_new == 7.5345 and hrv[0].new_currency == "EUR"
+    rates = {2021: 9.06, 2022: 9.4, 2023: 1.23, 2024: 1.23}
+    out, notes = currency.current_unit_rates(rates, hrv)
+    assert out[2022] == pytest.approx(9.4 / 7.5345) and out[2023] == 1.23 and "applied" in notes[0]
+
+
+def test_currency_registry_matches_the_data(model):
+    """Every registry row: the recorded UPU switch year is where the 1.5 data change unit."""
+    _, _, tidy = model
+    for iso, rows in load_changeovers().items():
+        assert iso in tidy.values, iso
+        for c in rows:
+            assert c.source_note and c.old_currency != c.new_currency
+            _, notes = currency.current_unit_rates(tidy.values[iso]["1.5"], [c])
+            assert "applied" in notes[0], (iso, notes)
+
+
+def test_changeover_year_follows_the_data_not_the_law():
+    rates = {2011: 0.835, 2012: 0.816, 2013: 1.117, 2014: 1.193}   # Latvia: UPU reports euro from 2013
+    assert currency.changeover_year(rates, 0.702804, 2014) == 2013
+    assert currency.changeover_year({2019: 1.0, 2020: 1.1}, 1000, 2020) is None
 
 
 def test_kpi_volume_needs_every_component_or_na():
