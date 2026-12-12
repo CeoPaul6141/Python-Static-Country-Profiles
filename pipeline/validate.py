@@ -22,10 +22,14 @@ def validate(wb, registry, tidy, flags_missing=()) -> Report:
     if missing:
         rep.errors.append(f"Register codes not in workbook: {missing}")
 
-    total = sum(wb.sheet_rows.values())
-    rep.info["regional_rows"] = wb.sheet_rows
-    if wb.stacked_rows is not None and wb.stacked_rows != total:
-        rep.warnings.append(f"Regional sheets have {total} rows, COUNTRY_FACTS has {wb.stacked_rows}")
+    rep.info["facts_rows"] = len(wb.facts)
+    site = {i for i in tidy.values}
+    for key, g in (("gdp_growth", wb.gdp), ("gdp_lcu", wb.gdp_lcu)):
+        if g is None:
+            rep.warnings.append(f"No World Bank {key} sheet: charts that need it are not shown")
+        else:
+            rep.info[key] = {"code": g["code"], "countries_matched": len(site & set(g["values"])),
+                             "site_countries_without_gdp": sorted(site - set(g["values"]))}
     rep.info["dropped_items"] = dict(tidy.dropped_items)
     rep.info["excluded_administrations"] = dict(tidy.excluded_admins)
     if tidy.non_numeric:
