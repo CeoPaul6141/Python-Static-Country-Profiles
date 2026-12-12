@@ -12,7 +12,7 @@ from collections import defaultdict
 from . import aggregate as agg
 from .aggregate import main_region
 from . import config, currency, derive, highlights, mix
-from .load import load_changeovers, load_registry, load_workbook
+from .load import load_registry, load_workbook
 from .normalise import BuildError, normalise
 from .site import render
 from .validate import validate
@@ -228,26 +228,14 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
         if st:
             rm["status"][str(y)] = st
     dump(data / "revenue-mix.json", rm)
-    # Revenue vs GDP: both in national currency. 1.5 restated in today's unit, as the World Bank states GDP.
-    lcu_rates, changeovers, skipped = {}, {}, []
-    registry_rows = load_changeovers()
-    for iso in sorted(set(registry_rows) - set(isos)):
-        changeovers[iso] = [f"{c.old_currency}->{c.new_currency}: check, {iso} is not a site country" for c in registry_rows[iso]]
-    for iso in isos:
-        rates = tidy.values[iso].get(config.EXCHANGE_RATE, {})
-        lcu_rates[iso], notes = currency.current_unit_rates(rates, registry_rows.get(iso, []))
-        if notes:
-            changeovers[iso] = notes
-    hl = highlights.build(tidy.values, isos, config.FIRST_YEAR, config.LAST_YEAR,
-                          (wb.gdp_lcu or {}).get("values"), lcu_rates, config.REPORTING_BREAKS,
-                          config.UNIT_BREAK_FACTOR, skipped)
+    hl = highlights.build(tidy.values, isos, config.FIRST_YEAR, config.LAST_YEAR, (wb.gdp or {}).get("values"))
     for y, per in hl.items():
         dump(data / "highlights" / f"{y}.json",
              {k: [[x if isinstance(x, (str, list)) else r(x) for x in row] for row in rows] for k, rows in per.items()})
     dump(data / "highlights" / "index.json", {
         "span": highlights.SPAN, "years": sorted(hl),
-        "definitions": highlights.DEFINITIONS, "gdp_available": bool(wb.gdp_lcu),
-        "gdp_attribution": GDP_LCU_ATTRIBUTION if wb.gdp_lcu else None,
+        "definitions": highlights.DEFINITIONS, "gdp_available": bool(wb.gdp),
+        "gdp_attribution": gdp_growth(wb.gdp, set(isos))["attribution"] if wb.gdp else None,
         "counts": {str(y): {k: len(v) for k, v in per.items()} for y, per in hl.items()}})
     meta = {
         "site": config.SITE_NAME, "domain": config.DOMAIN,
@@ -263,20 +251,17 @@ def write(registry, wb, tidy, dist=config.DIST) -> dict:
     if wb.gdp:
         dump(data / "gdp-growth.json", gdp_growth(wb.gdp, set(isos)))
     (dist / "CNAME").write_text(config.DOMAIN + "\n")
-    return {"meta": meta, "missing": missing, "changeovers": changeovers, "gdp_skipped": skipped}
-
-
-GDP_LCU_ATTRIBUTION = "World Bank, GDP (current LCU), NY.GDP.MKTP.CN"
+    return {"meta": meta, "missing": missing}
 
 
 def gdp_growth(gdp: dict, isos: set[str]) -> dict:
-    """GDP growth (annual %) from the World Bank workbook, for site countries and years only.
+    """GDP growth (annual %) from the workbook's DIM_GDP_WB sheet, for site countries and years only.
     Matched on ISO3; group rows (regions, income groups) have no match and are left out. No filling."""
     years = range(config.FIRST_YEAR, config.LAST_YEAR + 1)
     values = {iso: {str(y): round(v[y], 3) for y in years if y in v}
               for iso, v in sorted(gdp["values"].items()) if iso in isos}
-    return {"name": gdp["name"], "code": gdp["code"], "sheet": config.GDP_GROWTH_SHEET, "unit": "%",
-            "attribution": "World Bank (annual GDP growth, NY.GDP.MKTP.KD.ZG)",
+    return {"name": gdp["name"], "code": gdp["code"], "sheet": config.GDP_SHEET, "unit": "%",
+            "attribution": "World Bank (annual GDP growth, NY.GDP.MKTP.KD.ZG), as included in the workbook",
             "years": [config.FIRST_YEAR, config.LAST_YEAR], "values": {k: v for k, v in values.items() if v}}
 
 
@@ -298,10 +283,6 @@ def main() -> int:
     rep.info["pages"] = site["pages"]
     rep.info["missing_flags"] = site["missing_flags"]
     rep.info["meta"] = result["meta"]
-    rep.info["currency_changeovers"] = result["changeovers"]
-    for iso, notes in result["changeovers"].items():
-        rep.warnings += [f"Currency registry {iso}: {n}" for n in notes if ": check," in n]
-    rep.info["revenue_vs_gdp_left_out"] = result["gdp_skipped"]
     dump(config.DIST / "build-report.json", rep.as_dict())
     m = result["meta"]
     print(f"{m['countries']} countries, {m['observations']:,} observations, {len(registry)} indicators "
