@@ -89,11 +89,8 @@ test('volume trend starts in 2015 and shows growth in percent', async ({ page })
 
 test('sections, years, context bar and partial flows', async ({ page }) => {
   await page.goto('countries/morocco/');
-  await expect(page.locator('#tiles .sech h3')).toHaveCount(8);
   const heads = await page.locator('#tiles .sech h3').allTextContents();
-  expect(heads).toEqual(['Whole postal market', 'National Post', 'KPIs', 'Revenue', 'Network', 'Access and delivery', 'Mail volumes', 'Staff']);
-  // Registry v20.1 puts 3.4 (FTE) back in Staff as a key card.
-  await expect(page.locator('#tiles .sec').last().locator('.tile')).toHaveCount(1);
+  expect(heads).toEqual(['Whole postal market', 'National Post', 'KPIs', 'Revenue', 'Network', 'Access and delivery', 'Mail volumes']);
   // National Post cards in Paul's order; international flow cards are gone (the flows section covers them).
   const np = await page.locator('#tiles .sec').nth(1).locator('.tile').evaluateAll(els => els.map(e => e.dataset.c));
   expect(np).toEqual(['8.5', '3.1', '9.2', '10.4', '10.1']);

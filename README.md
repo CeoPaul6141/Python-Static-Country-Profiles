@@ -1,6 +1,6 @@
 # Postal Intelligence Portal
 
-Source for [postalsector.com](https://postalsector.com): postal statistics for every UPU country, built from one workbook, *UPU Postal Statistics 1999–2024, all countries, all data* (09.12.26).
+Source for [postalsector.com](https://postalsector.com): postal statistics for every UPU country, built from one workbook, *UPU Postal Statistics 1999–2024, all countries, all data* (05.12.26).
 
 - `data/`: the workbook and the indicator register (v20)
 - `pipeline/`: Python that turns them into static JSON in `dist/data/`
