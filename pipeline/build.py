@@ -11,11 +11,12 @@ from collections import defaultdict
 
 from . import aggregate as agg
 from .aggregate import main_region
-from . import config, currency, derive, mix
+from . import config, currency, derive
 from .load import load_registry, load_workbook
 from .normalise import BuildError, normalise
 from .site import render
 from .validate import validate
+from . import mix
 
 YEARS = range(config.FIRST_YEAR, config.LAST_YEAR + 1)
 
