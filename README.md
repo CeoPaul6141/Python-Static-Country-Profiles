@@ -1,8 +1,8 @@
 # Postal Intelligence Portal
 
-Source for [postalsector.com](https://postalsector.com): postal statistics for every UPU country, built from *UPU Postal Statistics 1999–2024, all countries, all data* (11.12.26), with a country definitions workbook (regions, operators, regulators) and World Bank GDP tables.
+Source for [postalsector.com](https://postalsector.com): postal statistics for every UPU country, built from one workbook, *UPU Postal Statistics 1999–2024, all countries, all data* (09.12.26).
 
-- `data/`: the three workbooks in `data/raw/` and the indicator register (v20.1)
+- `data/`: the workbook and the indicator register (v20)
 - `pipeline/`: Python that turns them into static JSON in `dist/data/`
 - `site/`: the static front end: templates, CSS, JS, self-hosted fonts and vendored flags and map outlines
 - `docs/BRIEF.md`: the full project brief; `docs/reference/`: the agreed mockup

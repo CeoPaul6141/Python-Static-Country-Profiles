@@ -1,7 +1,6 @@
 """SDR -> local currency and USD, using only rates from the workbook (indicator 1.5)."""
 from __future__ import annotations
 
-from math import log
 from statistics import median
 
 from . import config
@@ -71,43 +70,3 @@ def currency_series(tidy, iso: str, number: str, usd: dict[int, dict]) -> dict[s
         "lcu": convert(sdr, lcu_rate),
         "usd": convert(sdr, {y: d["rate"] for y, d in usd.items()}),
     }
-
-
-def changeover_year(rates: dict[int, float], factor: float, legal_year: int,
-                    search: int = config.CHANGEOVER_SEARCH) -> int | None:
-    """First year UPU reports 1.5 in the new unit: the consecutive reported pair near the legal
-    year whose rate ratio is closest to the conversion factor (and closer to it than to 1)."""
-    ys = sorted(y for y, v in rates.items() if v and v > 0)
-    best: tuple[float, int] | None = None
-    for a, b in zip(ys, ys[1:]):
-        if abs(b - legal_year) > search:
-            continue
-        q = rates[a] / rates[b]
-        d = abs(log(q / factor))
-        if d < abs(log(q)) and (best is None or d < best[0]):
-            best = (d, b)
-    return best[1] if best else None
-
-
-def current_unit_rates(rates: dict[int, float], changeovers: list) -> tuple[dict[int, float], list[str]]:
-    """1.5 restated in today's currency unit (national currency per SDR), as the World Bank states GDP.
-
-    changeovers are registry rows (old_per_new, legal_date, upu_switch_year). Rates before the switch
-    year are divided by old_per_new. A blank switch year is found in the data near the legal date.
-    Returns the rates and one note per row; a note with 'check' means the data do not support the row."""
-    out = dict(rates)
-    notes: list[str] = []
-    for c in changeovers:
-        legal = int(c.legal_date[:4])
-        found = changeover_year(rates, c.old_per_new, legal, search=max(config.CHANGEOVER_SEARCH, abs((c.upu_switch_year or legal) - legal) + 1))
-        y0 = c.upu_switch_year or found
-        label = f"{c.old_currency}->{c.new_currency} x{c.old_per_new:g}"
-        if y0 is None:
-            notes.append(f"{label}: check, no switch found in 1.5 near {legal}; not applied")
-            continue
-        if found != y0:
-            notes.append(f"{label}: check, registry says UPU switches in {y0}, the 1.5 data suggest {found}")
-        else:
-            notes.append(f"{label}: applied to 1.5 before {y0}")
-        out = {y: (v / c.old_per_new if y < y0 else v) for y, v in out.items()}
-    return out, notes
