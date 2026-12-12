@@ -1,5 +1,5 @@
 // Country directory: search, grouping, sortable key figures.
-import { $, get, esc, fmt, comp, root, store, cmpCurrency, flagSrc, CMP, rateFor } from './common.js';
+import { $, get, esc, fmt, comp, root, store, cmpCurrency, flagSrc, CMP, rateFor, rgRow, rgTag, rgLegend } from './common.js';
 
 const [DIR, INDS, META] = await Promise.all([get('countries.json'), get('indicators.json'), get('meta.json')]);
 const IND = Object.fromEntries(INDS.map(i => [i.number, i]));
@@ -59,11 +59,11 @@ function render() {
   for (const c of list) { const g = groupOf(c); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(c); }
   const order = [...groups.keys()].sort();
   const head = `<thead><tr><th><button data-sort="name">Country${st.sort === 'name' ? (st.dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>` + COLS.map(([n, l]) => `<th class="n"><button data-sort="${n}" title="${esc(IND[n].display_name)}">${l}${st.sort === n ? (st.dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`).join('') + '</tr></thead>';
-  const row = c => `<tr><td><a class="cname" href="${root}countries/${esc(c.slug)}/">${c.has_flag ? `<img src="${flagSrc(c.iso2)}" alt="" width="20" height="15" loading="lazy">` : '<span class="noflag"></span>'}${esc(c.name)}</a><span class="flag">${esc(c.operator || '')}</span></td>` +
+  const row = c => `<tr ${rgRow(c)}><td><a class="cname" href="${root}countries/${esc(c.slug)}/">${c.has_flag ? `<img src="${flagSrc(c.iso2)}" alt="" width="20" height="15" loading="lazy">` : '<span class="noflag"></span>'}${esc(c.name)}</a>${rgTag(c)}<span class="flag">${esc(c.operator || '')}</span></td>` +
     COLS.map(([n]) => { const v = val(c, n); return `<td class="n">${v ? fmt(IND[n], v[0], st.cur) + (v[1] !== LAST ? ` <span class="flag">${v[1]}</span>` : '') : '<span class="flag">—</span>'}</td>`; }).join('') + '</tr>';
   const body = order.map(g => (g ? `<tr class="gh"><th colspan="${COLS.length + 1}">${esc(g)} <span class="flag">${groups.get(g).length}</span></th></tr>` : '') + groups.get(g).map(row).join('') + (g ? totalRow(`${g} total`, groups.get(g), 'tot sub') : '')).join('');
-  $('list').innerHTML = list.length ? `<table class="dirt">${head}<tbody>${body}</tbody><tfoot>${totalRow(st.q ? 'Total shown' : 'Grand total', list, 'tot grand')}</tfoot></table>` : '<p class="note">No country matches.</p>';
-  $('count').textContent = `${list.length} of ${DIR.length} countries and territories. Latest reported value; a small year shows when it is older than ${LAST}. Revenue in ${st.cur}${st.cur !== 'SDR' ? ' (derived from SDR)' : ''}. Operators: licensed, authorised or declared operators in the whole postal market. Totals${st.group !== 'none' ? ' (per group and grand total)' : ''} are derived: they add up the latest value of each country shown, so the years can differ; the small line says how many countries reported.`;
+  $('list').innerHTML = list.length ? rgLegend() + `<table class="dirt">${head}<tbody>${body}</tbody><tfoot>${totalRow(st.q ? 'Total shown' : 'Grand total', list, 'tot grand')}</tfoot></table>` : '<p class="note">No country matches.</p>';
+  $('count').textContent = `${list.length} of ${DIR.length} countries and territories. Latest reported value; a small year shows when it is older than ${LAST}. The coloured bar and code beside each name show its region. Revenue in ${st.cur}${st.cur !== 'SDR' ? ' (derived from SDR)' : ''}. Operators: licensed, authorised or declared operators in the whole postal market. Totals${st.group !== 'none' ? ' (per group and grand total)' : ''} are derived: they add up the latest value of each country shown, so the years can differ; the small line says how many countries reported.`;
 }
 
 document.addEventListener('click', e => {

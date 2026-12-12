@@ -1,5 +1,6 @@
 // Country profile page. Ported from docs/reference/country-profile-mockup.html.
 // Reads dist/data JSON written by the pipeline. All workbook text is escaped before use.
+import { rgRow } from './common.js';
 const root = document.documentElement.dataset.root || '/';
 const ISO3 = document.documentElement.dataset.iso3;
 const get = p => fetch(root + 'data/' + p).then(r => { if (!r.ok) throw new Error(p + ' ' + r.status); return r.json(); });
@@ -24,6 +25,7 @@ for (const [n, k] of KDEFS.entries()) {
   const s = (P.derived.kpis || {})[k.id]; if (s) P.series[k.id] = s;
 }
 const NAME = Object.fromEntries(DIR.map(c => [c.iso3, c.name]));
+const DIRC = Object.fromEntries(DIR.map(c => [c.iso3, c]));
 const PEERS = new Set(DIR.filter(c => c.upu_group && c.upu_group === P.upu_group).map(c => c.iso3));
 const groupLabel = (P.upu_group || '').replace('Developing countries - ', '');
 const isM = c => IND[c]?.unit === 'SDR';
@@ -200,7 +202,7 @@ async function position() {
   h += `<div class="legend"><span>Smaller</span>${[1, 2, 3, 4, 5].map(k => `<i style="background:var(--q${k});margin:0"></i>`).join('')}<span>Larger</span><span><i style="background:var(--nodata)"></i>Not reported</span></div>`;
   const pr = peers.findIndex(e => e[0] === ISO3), top = peers.slice(0, 8); if (pr >= 8) top.push(peers[pr]);
   const mx = peers[0] ? Math.max(peers[0][1], 1e-9) : 1;
-  if (top.length) h += `<p class="note" style="color:var(--ink);font-weight:600;margin-top:14px">UPU ${esc(groupLabel)} group</p><div class="peers">` + top.map(([id, x]) => `<div class="peer${id === ISO3 ? ' me' : ''}"><span>${esc(NAME[id] || id)}</span><div><div class="b" style="width:${Math.max(1, x / mx * 100)}%"></div></div><span>${fmt(c, x, cc)}</span></div>`).join('') + '</div>';
+  if (top.length) h += `<p class="note" style="color:var(--ink);font-weight:600;margin-top:14px">UPU ${esc(groupLabel)} group</p><div class="peers">` + top.map(([id, x]) => `<div class="peer${id === ISO3 ? ' me' : ''}" ${rgRow(DIRC[id])}><span title="${esc(DIRC[id]?.region || '')}">${esc(NAME[id] || id)}</span><div><div class="b" style="width:${Math.max(1, x / mx * 100)}%"></div></div><span>${fmt(c, x, cc)}</span></div>`).join('') + '</div>';
   if (isM(c)) h += '<p class="note">' + (st.cur === 'LCU' ? 'Comparisons are shown in SDR, because local currencies cannot be compared across countries. Switch to USD to compare in dollars.' : 'Comparisons are in ' + cc + '. The order of countries is the same in SDR and USD.') + '</p>';
   el.innerHTML = h;
   const me = el.querySelector('path.me'); if (me) me.parentNode.appendChild(me);

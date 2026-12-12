@@ -1,5 +1,5 @@
 // World map: any map-eligible indicator, any year, ranked table. Financial values in SDR, USD or EUR.
-import { $, get, esc, fmt, root, store, cmpCurrency, flagSrc, CMP, rateFor } from './common.js';
+import { $, get, esc, fmt, root, store, cmpCurrency, flagSrc, CMP, rateFor, rgRow, rgTag, rgLegend } from './common.js';
 
 const [DIR, INDS, META, MAP, AGG] = await Promise.all([get('countries.json'), get('indicators.json'), get('meta.json'), get('map-paths.json'), get('aggregates.json')]);
 const IND = Object.fromEntries(INDS.map(i => [i.number, i]));
@@ -49,8 +49,8 @@ async function render() {
   const edges = [vs[0], ...q, vs[n - 1]];
   $('legend').innerHTML = n ? [1, 2, 3, 4, 5].map(k => `<span><i style="background:var(--q${k})"></i>${fmt(ind, edges[k - 1], label)} – ${fmt(ind, edges[k], label)}</span>`).join('') + '<span><i style="background:var(--nodata)"></i>Not reported</span>' : '';
   const rows = ent.map(([i, v], k) => [i, v, k + 1]).filter(([i]) => !st.grp || inRegion(C[i], st.grp));
-  $('rank').innerHTML = `<thead><tr><th class="n">#</th><th>Country</th><th class="n">${esc(st.y)}</th></tr></thead><tbody>` + rows.map(([i, v, r]) => `<tr data-i="${i}"><td class="n">${r}</td><td><a class="cname" href="${root}countries/${esc(C[i].slug)}/">${C[i].has_flag ? `<img src="${flagSrc(C[i].iso2)}" alt="" width="20" height="15" loading="lazy">` : '<span class="noflag"></span>'}${esc(C[i].name)}</a></td><td class="n">${fmt(ind, v, label)}</td></tr>`).join('') + '</tbody>';
-  $('rnote').textContent = `Rank among all ${n} reporting countries${st.grp ? `, showing ${st.grp} (${rows.length})` : ''}. ${isM(st.n) ? 'The order is the same in SDR, USD and EUR.' + (st.cur === 'EUR' ? ' EUR values start in 2001, the first year most euro administrations report the same rate.' : '') : ''}`;
+  $('rank').innerHTML = `<thead><tr><th class="n">#</th><th>Country</th><th class="n">${esc(st.y)}</th></tr></thead><tbody>` + rows.map(([i, v, r]) => `<tr data-i="${i}" ${rgRow(C[i])}><td class="n">${r}</td><td><a class="cname" href="${root}countries/${esc(C[i].slug)}/">${C[i].has_flag ? `<img src="${flagSrc(C[i].iso2)}" alt="" width="20" height="15" loading="lazy">` : '<span class="noflag"></span>'}${esc(C[i].name)}</a>${rgTag(C[i])}</td><td class="n">${fmt(ind, v, label)}</td></tr>`).join('') + '</tbody>';
+  $('rnote').textContent = `Bar colour and code: region. Rank among all ${n} reporting countries${st.grp ? `, showing ${st.grp} (${rows.length})` : ''}. ${isM(st.n) ? 'The order is the same in SDR, USD and EUR.' + (st.cur === 'EUR' ? ' EUR values start in 2001, the first year most euro administrations report the same rate.' : '') : ''}`;
 }
 
 // Grand total for the selected indicator, year and currency: the pipeline's world aggregate
@@ -82,4 +82,5 @@ $('ind').addEventListener('change', e => { st.n = e.target.value; render(); });
 $('yr').addEventListener('change', e => { st.y = +e.target.value; render(); });
 $('grp').addEventListener('change', e => { st.grp = e.target.value; render(); });
 document.addEventListener('click', e => { const b = e.target.closest('button[data-cur]'); if (b) { st.cur = b.dataset.cur; store.set('pip-currency', st.cur); render(); } });
+$('rglg').innerHTML = rgLegend();
 render();
