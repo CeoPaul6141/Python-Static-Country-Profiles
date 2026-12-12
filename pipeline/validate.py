@@ -26,13 +26,6 @@ def validate(wb, registry, tidy, flags_missing=()) -> Report:
     rep.info["regional_rows"] = wb.sheet_rows
     if wb.stacked_rows is not None and wb.stacked_rows != total:
         rep.warnings.append(f"Regional sheets have {total} rows, COUNTRY_FACTS has {wb.stacked_rows}")
-    if wb.gdp is None:
-        rep.warnings.append("No DIM_GDP_WB sheet: GDP growth is not available")
-    else:
-        site = {i for i in tidy.values}
-        matched = sorted(site & set(wb.gdp["values"]))
-        rep.info["gdp_growth"] = {"code": wb.gdp["code"], "countries_matched": len(matched),
-                                  "site_countries_without_gdp": sorted(site - set(wb.gdp["values"]))}
     rep.info["dropped_items"] = dict(tidy.dropped_items)
     rep.info["excluded_administrations"] = dict(tidy.excluded_admins)
     if tidy.non_numeric:
